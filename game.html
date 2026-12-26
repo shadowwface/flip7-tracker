@@ -107,27 +107,26 @@
       background: #334155; border: 1px solid #64748b; border-radius: 999px;
       padding: 7px 12px; font-weight: 900;
     }
-    .player-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
-    .player-board {
-      position: relative;
-      background: #111827;
-      border: 1px solid #475569;
-      border-radius: 16px;
-      padding: 12px;
-      min-height: 210px;
-      box-shadow: 0 8px 20px rgba(0,0,0,.26);
-      transition: transform .18s, box-shadow .18s;
-    }
-    .player-board.active {
-      border-color: var(--gold);
-      box-shadow: 0 0 0 2px var(--gold), 0 0 24px rgba(255,210,63,.28);
-      transform: translateY(-3px);
-    }
-    .player-board.leading { border-color: #fbbf24; }
-    .player-board.tied-leading { border-color: #38bdf8; }
-    .player-board.bust { border-color: var(--coral); }
-    .player-name { display: flex; justify-content: space-between; gap: 8px; font-weight: 900; }
-    .player-score { font-size: 24px; color: var(--teal-light); }
+    .scoreboard-wrap { width: 100%; overflow-x: auto; border: 1px solid #475569; border-radius: 12px; background: #0f172a; }
+    .scoreboard { width: 100%; min-width: max(100%, 620px); border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    .scoreboard th, .scoreboard td { padding: 9px 10px; border-bottom: 1px solid #334155; text-align: right; white-space: nowrap; }
+    .scoreboard th { background: #1e293b; color: #cbd5e1; font-size: 11px; font-weight: 900; letter-spacing: .08em; }
+    .scoreboard th:first-child, .scoreboard td:first-child, .scoreboard th:nth-child(2), .scoreboard td:nth-child(2) { text-align: left; }
+    .scoreboard tbody tr:last-child td { border-bottom: 0; }
+    .scoreboard tbody tr.active-row { background: rgba(255,210,63,.075); }
+    .scoreboard tbody tr.leading-row { box-shadow: inset 3px 0 #fbbf24; }
+    .scoreboard tbody tr.tied-leading-row { box-shadow: inset 3px 0 #38bdf8; }
+    .scoreboard tbody tr.bust-row { color: #fca5a5; }
+    .score-player-name { font-weight: 850; }
+    .score-player-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .score-cards { display: flex; align-items: center; gap: 4px; max-width: 230px; overflow-x: auto; }
+    .score-cards .card { width: 36px; height: 50px; flex-basis: 36px; border-radius: 7px; }
+    .score-cards .card .face { font-size: 15px; }
+    .score-cards .card .corner { font-size: 8px; }
+    .scoreboard .round-score { font-weight: 750; }
+    .scoreboard .current-round { background: rgba(60,196,189,.08); }
+    .scoreboard .total-column { background: rgba(255,255,255,.045); color: var(--gold); font-size: 16px; font-weight: 950; }
+    .scoreboard .bust-score { color: #fca5a5; font-weight: 950; }
     .status-row { display: flex; flex-wrap: wrap; gap: 5px; min-height: 24px; margin: 7px 0; }
     .badge {
       border: 1px solid #64748b; border-radius: 999px; padding: 4px 8px;
@@ -375,7 +374,7 @@
       .mode-tabs { grid-template-columns: 1fr; }
       .setup-grid, .lobby-fields, .room-layout, .action-picker { grid-template-columns: 1fr; }
       .player-setups { grid-template-columns: 1fr; }
-      .player-grid { grid-template-columns: 1fr; }
+      .scoreboard { min-width: 620px; }
       .invite-row { grid-template-columns: 132px minmax(0,1fr); }
       .controls { grid-template-columns: 1fr 1fr; }
       .tutorial-grid { grid-template-columns: 1fr; }
@@ -386,7 +385,6 @@
     @media (prefers-reduced-motion: reduce) {
       .card { animation: none; }
       .confetti { display: none; }
-      .player-board.active { transition: none; }
     }
   </style>
 </head>
@@ -415,10 +413,7 @@
       <div class="panel">
         <div class="game-head">
           <div class="round-badge" id="roundBadge">Round 1</div>
-          <div style="display:flex;gap:7px;align-items:center;">
-            <button class="secondary tutorial-open" id="gameHowToBtn" type="button">How to Play</button>
-            <button class="secondary" id="nextRoundBtn" type="button">Next Round</button>
-          </div>
+          <button class="secondary" id="nextRoundBtn" type="button">Next Round</button>
         </div>
         <div class="player-grid" id="playerGrid"></div>
         <div class="controls" id="turnControls">
@@ -515,7 +510,7 @@
   </div>
 
   <script>
-    const FIREBASE_DB_URL = "https://flip7-8e0b2-default-rtdb.europe-west1.firebasedatabase.app/";
+    const FIREBASE_DB_URL = "https://flip7-8e0b2-default-rtdb.europe-west1.firebasedatabase.app";
     const LOCAL_GAME_PREFIX = "flip7_game_room_";
     const MY_GAME_ID_PREFIX = "flip7_game_my_id_";
     const HOST_ID_PREFIX = "flip7_game_host_id_";
@@ -567,6 +562,28 @@
     function gameChatUrl(code) {
       return dbBase() + "/flip7_games/" + encodeURIComponent(normalizeRoomCode(code)) + "/chat.json";
     }
+    async function firebaseFetch(url, options = {}, operation = "Firebase request") {
+      try {
+        const response = await fetch(url, options);
+        if (!response.ok) {
+          const responseText = await response.clone().text();
+          console.error(`${operation} failed`, {
+            url,
+            status: response.status,
+            responseText
+          });
+        }
+        return response;
+      } catch (error) {
+        console.error(`${operation} could not reach Firebase`, {
+          url,
+          status: null,
+          responseText: "",
+          error
+        });
+        throw new Error(`${operation} could not reach Firebase. Check your connection and Firebase Realtime Database Rules for /flip7_games.`);
+      }
+    }
     async function readFirebaseJson(response, operation) {
       const body = await response.text();
       let data = null;
@@ -574,12 +591,17 @@
         try {
           data = JSON.parse(body);
         } catch (error) {
+          console.error(`${operation} returned invalid JSON`, {
+            url: response.url,
+            status: response.status,
+            responseText: body
+          });
           throw new Error(`${operation} returned invalid JSON (${response.status}).`);
         }
       }
       if (!response.ok) {
         const detail = typeof data?.error === "string" ? data.error : body || response.statusText;
-        throw new Error(`${operation} failed (${response.status}): ${detail}`);
+        throw new Error(`${operation} failed (${response.status}): ${detail}. Check Firebase Realtime Database Rules for /flip7_games.`);
       }
       return data;
     }
@@ -633,6 +655,7 @@
       return {
         id, name, type,
         score: 0,
+        roundScores: [],
         roundNumbers: [],
         modifiers: [],
         secondChance: false,
@@ -664,7 +687,12 @@
       const points = roundScore(player);
       player.score += points;
       player.roundBanked = true;
+      if (!Array.isArray(player.roundScores)) player.roundScores = [];
+      player.roundScores[game.round - 1] = points;
       return points;
+    }
+    function currentRoundScore(player) {
+      return player.bust ? 0 : roundScore(player);
     }
     function addLog(message) {
       game.log = [...(game.log || []), message].slice(-40);
@@ -758,7 +786,7 @@
       renderChat();
     }
     async function fetchRoomChat(code) {
-      const response = await fetch(gameChatUrl(code));
+      const response = await firebaseFetch(gameChatUrl(code), {}, "Chat read");
       const value = await readFirebaseJson(response, "Chat read");
       const messages = value && typeof value === "object"
         ? Object.entries(value).map(([key, message]) => ({ ...message, id: message?.id || key }))
@@ -804,11 +832,11 @@
         return;
       }
       try {
-        const response = await fetch(gameChatUrl(activeRoom), {
+        const response = await firebaseFetch(gameChatUrl(activeRoom), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(message)
-        });
+        }, "Chat send");
         if (!response.ok) await readFirebaseJson(response, "Chat send");
         updateRoomChat([...roomChatMessages, message]);
       } catch (error) {
@@ -893,6 +921,7 @@
       beginRound();
     }
     function beginRound() {
+      closeTutorial();
       clearTimeout(botTimer);
       victoryShown = false;
       game.status = "playing";
@@ -900,6 +929,7 @@
       game.discard = [];
       game.pendingAction = null;
       game.players.forEach(player => {
+        if (!Array.isArray(player.roundScores)) player.roundScores = [];
         player.roundNumbers = [];
         player.modifiers = [];
         player.secondChance = false;
@@ -960,6 +990,8 @@
             addLog(player.name + " used Second Chance against duplicate " + card.label + ".");
           } else {
             player.bust = true;
+            if (!Array.isArray(player.roundScores)) player.roundScores = [];
+            player.roundScores[game.round - 1] = 0;
             game.discard.push(...player.roundNumbers, ...player.modifiers);
             player.roundNumbers = [];
             player.modifiers = [];
@@ -1145,36 +1177,62 @@
       const grid = document.getElementById("playerGrid");
       const leaders = currentRoundLeaders();
       const tied = leaders.size > 1;
-      grid.innerHTML = game.players.map((player,index) => {
+      const roundCount = Math.max(1, Number(game.round) || 1);
+      const roundHeaders = Array.from({ length: roundCount }, (_, index) =>
+        `<th scope="col" class="${index === game.round - 1 ? "current-round" : ""}">R${index + 1}</th>`
+      ).join("");
+      const rows = game.players.map((player,index) => {
         const active = index === game.activeIndex && game.status === "playing";
         const host = selectedMode === "online" && player.id === game.hostId;
         const leading = leaders.has(player.id);
-        const statuses = [
-          player.secondChance ? `<span class="badge shield">🛡 Second Chance</span>` : "",
-          player.stayed ? `<span class="badge stay">Stayed</span>` : "",
-          player.frozen ? `<span class="badge freeze">❄ Frozen</span>` : "",
-          player.bust ? `<span class="badge bust">Bust</span>` : "",
-          player.flipSeven ? `<span class="badge flip7">★ Flip 7</span>` : "",
-          leading ? `<span class="badge ${tied?"tied-badge":"leading-badge"}">${tied?"TIED":"👑 LEADING"}</span>` : ""
-        ].join("");
         const cards = [...player.roundNumbers, ...player.modifiers].map(cardMarkup).join("");
         const shieldCard = player.secondChance
           ? `<div class="card secondchance" title="Second Chance"><span class="corner">🛡</span><span class="face">🛡</span></div>`
           : "";
-        return `
-          <article class="player-board ${active?"active":""} ${player.bust?"bust":""} ${leading?(tied?"tied-leading":"leading"):""}">
-            <div class="player-name"><span>${active?"▶ ":""}${escapeHtml(player.name)}${player.type==="bot"? " 🤖":""} ${host?'<span class="badge host-badge">HOST</span>':""}</span><span class="player-score">${player.score} pts</span></div>
-            <div class="status-row">${statuses}</div>
-            <div class="player-cards">${shieldCard}${cards || '<span class="badge">No cards yet</span>'}</div>
-            <div class="score-grid" role="table" aria-label="Score summary for ${escapeHtml(player.name)}">
-              <span class="score-cell score-label" role="columnheader">ROUND</span>
-              <span class="score-cell score-label" role="columnheader">TOTAL</span>
-              <strong class="score-cell score-value" role="cell">${player.bust?0:roundScore(player)}</strong>
-              <strong class="score-cell score-value score-total" role="cell">${player.score}</strong>
-            </div>
+        const badges = [
+          host ? '<span class="badge host-badge">HOST</span>' : "",
+          player.bust ? '<span class="badge bust">BUST</span>' : "",
+          leading ? `<span class="badge ${tied ? "tied-badge" : "leading-badge"}">${tied ? "TIED" : "👑 LEADING"}</span>` : "",
+          player.flipSeven ? '<span class="badge flip7">★ Flip 7</span>' : "",
+          player.secondChance ? '<span class="badge shield">🛡 2nd Chance</span>' : "",
+          player.frozen ? '<span class="badge freeze">❄ Frozen</span>' : "",
+          player.stayed ? '<span class="badge stay">Stayed</span>' : ""
+        ].filter(Boolean).join("");
+        const roundCells = Array.from({ length: roundCount }, (_, roundIndex) => {
+          let score;
+          let className = "round-score";
+          if (roundIndex === game.round - 1 && player.bust) {
+            score = "BUST";
+            className += " bust-score";
+          } else if (roundIndex === game.round - 1 && game.status === "playing" && !player.roundBanked) {
+            score = currentRoundScore(player);
+          } else if (roundIndex === game.round - 1 && game.status === "playing") {
+            score = Number(player.roundScores?.[roundIndex]) || 0;
+          } else {
+            const previousScore = player.roundScores?.[roundIndex];
+            score = previousScore == null ? "—" : (Number(previousScore) || 0);
+          }
+          if (roundIndex === game.round - 1) className += " current-round";
+          return `<td class="${className}">${score}</td>`;
+        }).join("");
+        const statusClass = player.bust ? "bust-row" : "";
+        const turnClass = active ? "active-row" : "";
+        const leaderClass = leading ? (tied ? "tied-leading-row" : "leading-row") : "";
+        return `<tr class="${[turnClass, leaderClass, statusClass].filter(Boolean).join(" ")}">
+          <th scope="row">
+            <div class="score-player-name">${active ? "▶ " : ""}${escapeHtml(player.name)}${player.type === "bot" ? " 🤖" : ""}</div>
+            <div class="score-player-badges">${badges}</div>
             ${selectedMode === "online" && isHost() && player.id !== game.hostId ? `<button class="danger kick-button" type="button" data-kick="${escapeHtml(player.id)}" title="Remove player">Kick</button>` : ""}
-          </article>`;
+          </th>
+          <td><div class="score-cards">${shieldCard}${cards || '<span class="badge">—</span>'}</div></td>
+          ${roundCells}
+          <td class="total-column">${Number(player.score) || 0}</td>
+        </tr>`;
       }).join("");
+      grid.innerHTML = `<div class="scoreboard-wrap"><table class="scoreboard">
+        <thead><tr><th scope="col">PLAYER</th><th scope="col">CARDS</th>${roundHeaders}<th scope="col" class="total-column">TOTAL</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>`;
       grid.querySelectorAll("[data-kick]").forEach(button =>
         button.addEventListener("click", () => hostKickPlayer(button.dataset.kick))
       );
@@ -1223,11 +1281,11 @@
         game.revision = 1;
         game.updated = Date.now();
         selectedMode = "online";
-        const response = await fetch(gameRoomUrl(code), {
+        const response = await firebaseFetch(gameRoomUrl(code), {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(game)
-        });
+        }, "Room creation");
         await readFirebaseJson(response, "Room creation");
         try { localStorage.setItem(LOCAL_GAME_PREFIX + code, JSON.stringify(game)); } catch (error) {}
         resetRoomChat();
@@ -1277,7 +1335,7 @@
     }
     async function fetchOnlineGame(code) {
       const normalized = normalizeRoomCode(code);
-      const response = await fetch(gameRoomUrl(normalized), { headers: { "X-Firebase-ETag": "true" } });
+      const response = await firebaseFetch(gameRoomUrl(normalized), { headers: { "X-Firebase-ETag": "true" } }, "Room read");
       const remote = await readFirebaseJson(response, "Room read");
       if (remote) {
         game = remote;
@@ -1288,7 +1346,7 @@
     async function appendOnlinePlayer(code, newPlayer) {
       const room = normalizeRoomCode(code);
       for (let attempt = 0; attempt < 5; attempt++) {
-        const read = await fetch(gameRoomUrl(room), { headers: { "X-Firebase-ETag": "true" } });
+        const read = await firebaseFetch(gameRoomUrl(room), { headers: { "X-Firebase-ETag": "true" } }, "Room read");
         const remote = await readFirebaseJson(read, "Room read");
         if (!remote || !Array.isArray(remote.players)) throw new Error("Room not found. Check the code or create a room.");
         if (remote.status !== "lobby") throw new Error("This game has already started.");
@@ -1305,11 +1363,11 @@
           revision: (Number(remote.revision) || 0) + 1,
           updated: Date.now()
         };
-        const write = await fetch(gameRoomUrl(room), {
+        const write = await firebaseFetch(gameRoomUrl(room), {
           method: "PUT",
           headers: { "Content-Type": "application/json", "If-Match": read.headers.get("ETag") || "null_etag" },
           body: JSON.stringify(updated)
-        });
+        }, "Room join");
         if (write.status === 412) continue;
         if (!write.ok) {
           await readFirebaseJson(write, "Room join");
@@ -1331,7 +1389,7 @@
       game.updated = Date.now();
       const snapshot = JSON.parse(JSON.stringify(game));
       onlineSaveQueue = onlineSaveQueue.then(async () => {
-        const read = await fetch(gameRoomUrl(room), { headers: { "X-Firebase-ETag": "true" } });
+        const read = await firebaseFetch(gameRoomUrl(room), { headers: { "X-Firebase-ETag": "true" } }, "Room read");
         const remote = await readFirebaseJson(read, "Room read");
         if (remote && Number(remote.revision || 0) !== baseRevision) {
           if (remote.hostId) localStorage.setItem(HOST_ID_PREFIX + room, remote.hostId);
@@ -1340,11 +1398,11 @@
           throw new Error("Room changed on another device. Latest game state loaded.");
         }
         if (!remote && baseRevision !== 0) throw new Error("Room no longer exists.");
-        const write = await fetch(gameRoomUrl(room), {
+        const write = await firebaseFetch(gameRoomUrl(room), {
           method: "PUT",
           headers: { "Content-Type": "application/json", "If-Match": read.headers.get("ETag") || "null_etag" },
           body: JSON.stringify(snapshot)
-        });
+        }, "Room save");
         if (write.status === 412) throw new Error("Room changed on another device. Try your move again.");
         if (!write.ok) await readFirebaseJson(write, "Room save");
         try { localStorage.setItem(LOCAL_GAME_PREFIX + room, JSON.stringify(snapshot)); } catch (error) {}
@@ -1385,6 +1443,7 @@
       }, 1200);
     }
     function showRoomLobby() {
+      closeTutorial();
       document.getElementById("modePanel").classList.add("hidden");
       document.getElementById("roomPanel").classList.remove("hidden");
       document.getElementById("gameArea").classList.add("hidden");
@@ -1442,6 +1501,7 @@
       if (document.getElementById("hostStartBtn")) {
         document.getElementById("hostStartBtn").addEventListener("click", async () => {
           if (!isHost() || game.status !== "lobby") return;
+          closeTutorial();
           game.status = "playing";
           game.round = 1;
           game.deck = buildDeck();
@@ -1449,6 +1509,7 @@
           game.pendingAction = null;
           game.players.forEach(player => {
             player.score = 0;
+            player.roundScores = [];
             player.roundNumbers = [];
             player.modifiers = [];
             player.secondChance = false;
@@ -1539,7 +1600,6 @@
     const openTutorial = () => tutorialModal.classList.add("open");
     const closeTutorial = () => tutorialModal.classList.remove("open");
     document.getElementById("setupHowToBtn").addEventListener("click", openTutorial);
-    document.getElementById("gameHowToBtn").addEventListener("click", openTutorial);
     document.getElementById("closeTutorialBtn").addEventListener("click", closeTutorial);
     tutorialModal.addEventListener("click", event => {
       if (event.target === tutorialModal) closeTutorial();
@@ -1579,6 +1639,7 @@
         game.discard = [];
         game.players.forEach(player => {
           player.score = 0;
+          player.roundScores = [];
           player.roundNumbers = [];
           player.modifiers = [];
           player.secondChance = false;
@@ -1592,7 +1653,10 @@
         showRoomLobby();
       } else {
         game.round = 1;
-        game.players.forEach(player => { player.score = 0; });
+        game.players.forEach(player => {
+          player.score = 0;
+          player.roundScores = [];
+        });
         game.log = [];
         beginRound();
       }
@@ -1607,6 +1671,8 @@
       const normalizedCode = normalizeRoomCode(roomParam);
       document.getElementById("onlineCode").value = normalizedCode;
       joinOnlineRoom();
+    } else if (new URLSearchParams(location.search).get("tutorial") === "1") {
+      openTutorial();
     }
     renderChat();
   </script>
