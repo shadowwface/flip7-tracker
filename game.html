@@ -66,6 +66,11 @@
       padding: 16px;
       margin-bottom: 18px;
     }
+    .tutorial-open {
+      background: #334155;
+      border-color: #94a3b8;
+      color: #f8fafc;
+    }
     .mode-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .mode-tab, .primary, .secondary, .danger {
       border: 1px solid #64748b;
@@ -118,6 +123,8 @@
       box-shadow: 0 0 0 2px var(--gold), 0 0 24px rgba(255,210,63,.28);
       transform: translateY(-3px);
     }
+    .player-board.leading { border-color: #fbbf24; }
+    .player-board.tied-leading { border-color: #38bdf8; }
     .player-board.bust { border-color: var(--coral); }
     .player-name { display: flex; justify-content: space-between; gap: 8px; font-weight: 900; }
     .player-score { font-size: 24px; color: var(--teal-light); }
@@ -132,9 +139,41 @@
     .badge.shield { background: #047857; border-color: #34d399; }
     .badge.flip7 { background: var(--gold); color: #1e293b; }
     .badge.host-badge { background: #d97706; border-color: #fbbf24; color: #111827; letter-spacing: .08em; }
+    .badge.leading-badge { background: #fbbf24; border-color: #fde68a; color: #422006; }
+    .badge.tied-badge { background: #0369a1; border-color: #38bdf8; color: #f0f9ff; }
     .kick-button { margin-top: 8px; padding: 5px 10px; min-height: 34px; }
     .online-notice { margin-top: 10px; color: #fecaca; font-weight: 800; }
     .player-cards { display: flex; align-items: end; flex-wrap: wrap; gap: 6px; min-height: 78px; }
+    .score-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      margin-top: 10px;
+      overflow: hidden;
+      border: 1px solid #475569;
+      border-radius: 10px;
+      background: #0f172a;
+    }
+    .score-cell {
+      min-width: 0;
+      padding: 6px 9px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .score-cell:nth-child(odd) { border-right: 1px solid #475569; }
+    .score-label {
+      color: #94a3b8;
+      font-size: 10px;
+      font-weight: 850;
+      letter-spacing: .09em;
+      text-align: left;
+    }
+    .score-value { font-weight: 750; }
+    .score-total {
+      background: rgba(255,255,255,.045);
+      color: var(--gold);
+      font-size: 18px;
+      font-weight: 950;
+    }
     .card {
       position: relative;
       width: 54px;
@@ -207,6 +246,50 @@
       font-size: 13px;
     }
     .log div { padding: 3px 0; border-bottom: 1px solid rgba(24,61,61,.12); }
+    .chat-panel { padding: 0; overflow: hidden; }
+    .chat-toggle {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: var(--ink);
+      text-align: left;
+      font-weight: 900;
+    }
+    .chat-unread {
+      min-width: 20px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--coral);
+      color: white;
+      text-align: center;
+      font-size: 11px;
+    }
+    .chat-content { padding: 0 12px 12px; }
+    .chat-messages {
+      display: flex;
+      min-height: 80px;
+      max-height: 190px;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+      padding: 8px;
+      border: 1px solid #475569;
+      border-radius: 10px;
+      background: #0f172a;
+    }
+    .chat-message { overflow-wrap: anywhere; font-size: 13px; }
+    .chat-meta { display: flex; align-items: center; gap: 6px; color: #cbd5e1; font-size: 11px; }
+    .chat-meta .badge { padding: 1px 5px; font-size: 9px; }
+    .chat-message-text { color: #f8fafc; white-space: pre-wrap; }
+    .chat-note, .chat-status { margin: 6px 2px; color: #94a3b8; font-size: 11px; }
+    .chat-status { color: #fecaca; }
+    .chat-compose { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; margin-top: 8px; }
+    .chat-compose input { min-width: 0; }
     .room-layout { display: grid; grid-template-columns: 1fr 1.2fr; gap: 12px; }
     .invite-panel { position: relative; }
     .room-code { font-size: 30px; letter-spacing: 5px; color: var(--teal-light); font-weight: 900; }
@@ -221,6 +304,48 @@
       padding: 18px;
     }
     .modal-backdrop.open { display: grid; }
+    .tutorial-backdrop { z-index: 90; }
+    .tutorial-modal { width: min(760px, 100%); max-height: min(90vh, 820px); overflow-y: auto; }
+    .tutorial-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .tutorial-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .tutorial-card {
+      padding: 11px;
+      border: 1px solid #475569;
+      border-radius: 12px;
+      background: #0f172a;
+    }
+    .tutorial-card h3 { margin: 0 0 5px; color: #f8fafc; font-size: 14px; }
+    .tutorial-card p { margin: 0; color: #cbd5e1; font-size: 12px; line-height: 1.45; }
+    .tutorial-card.rules { border-color: #fbbf24; }
+    .tutorial-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 6px; }
+    .tutorial-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      min-height: 27px;
+      padding: 3px 8px;
+      border: 1px solid #64748b;
+      border-radius: 7px;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 950;
+    }
+    .tutorial-chip.gold { background: #fbbf24; }
+    .tutorial-chip.ice { background: #7dd3fc; }
+    .tutorial-chip.coral { background: #fb7185; }
+    .tutorial-chip.emerald { background: #34d399; }
+    .formula-card {
+      margin-top: 10px;
+      padding: 11px;
+      border: 1px solid #fbbf24;
+      border-radius: 12px;
+      background: #1e293b;
+      color: #fde68a;
+      font-weight: 850;
+      text-align: center;
+    }
     .modal {
       width: min(520px, 100%);
       background: #1e293b;
@@ -253,6 +378,10 @@
       .player-grid { grid-template-columns: 1fr; }
       .invite-row { grid-template-columns: 132px minmax(0,1fr); }
       .controls { grid-template-columns: 1fr 1fr; }
+      .tutorial-grid { grid-template-columns: 1fr; }
+      .tutorial-modal { padding: 13px; }
+      .tutorial-grid { grid-template-columns: 1fr; }
+      .tutorial-modal { padding: 13px; }
     }
     @media (prefers-reduced-motion: reduce) {
       .card { animation: none; }
@@ -275,6 +404,7 @@
         <button class="mode-tab" type="button" data-mode="online">🌐 Online Multiplayer</button>
       </div>
       <div id="setupArea" style="margin-top:12px;"></div>
+      <button class="secondary tutorial-open" id="setupHowToBtn" type="button" style="margin-top:10px;">How to Play</button>
     </section>
 
     <section class="panel hidden" id="roomPanel">
@@ -285,7 +415,10 @@
       <div class="panel">
         <div class="game-head">
           <div class="round-badge" id="roundBadge">Round 1</div>
-          <button class="secondary" id="nextRoundBtn" type="button">Next Round</button>
+          <div style="display:flex;gap:7px;align-items:center;">
+            <button class="secondary tutorial-open" id="gameHowToBtn" type="button">How to Play</button>
+            <button class="secondary" id="nextRoundBtn" type="button">Next Round</button>
+          </div>
         </div>
         <div class="player-grid" id="playerGrid"></div>
         <div class="controls" id="turnControls">
@@ -300,6 +433,22 @@
         </div>
       </div>
       <div class="panel log" id="actionLog" aria-live="polite"></div>
+      <section class="panel chat-panel" id="chatPanel">
+        <button class="chat-toggle" id="chatToggle" type="button" aria-expanded="false">
+          <span>Room Chat <span class="chat-unread hidden" id="chatUnread"></span></span>
+          <span id="chatToggleIcon" aria-hidden="true">＋</span>
+        </button>
+        <div class="chat-content hidden" id="chatContent">
+          <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+          <p class="chat-note">Keep it friendly — don't share personal info.</p>
+          <p class="chat-note" id="chatModeHint"></p>
+          <p class="chat-status hidden" id="chatStatus" role="status"></p>
+          <form class="chat-compose" id="chatForm">
+            <input id="chatInput" type="text" maxlength="200" autocomplete="off" placeholder="Say something (200 chars max)" aria-label="Chat message" />
+            <button class="secondary" type="submit">Send</button>
+          </form>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -309,6 +458,59 @@
       <ol class="leaderboard" id="winnerList"></ol>
       <button class="primary" id="closeModalBtn" type="button">Close</button>
       <button class="secondary" id="playAgainBtn" type="button">New Game</button>
+    </div>
+  </div>
+    <div class="modal-backdrop tutorial-backdrop" id="tutorialModal" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle">
+      <div class="modal tutorial-modal">
+        <div class="tutorial-heading">
+          <h2 id="tutorialTitle">How to Play</h2>
+          <button class="secondary" id="closeTutorialBtn" type="button" aria-label="Close tutorial">× Close</button>
+        </div>
+        <div class="tutorial-grid">
+          <article class="tutorial-card">
+            <h3>🎯 The Goal</h3>
+            <p>Draw number cards to build your round score. First to finish a round with <strong>200+ points</strong> wins!</p>
+          </article>
+          <article class="tutorial-card">
+            <h3>🔄 Your Turn · 1 Card at a Time</h3>
+            <p>Turns go in order. Choose <strong>HIT</strong> to draw 1 card or <strong>STAY</strong> to lock in your round points.</p>
+          </article>
+          <article class="tutorial-card">
+            <h3>💥 Bust Rule</h3>
+            <p>A duplicate number makes you <strong>BUST</strong> and lose your round points, unless a Second Chance saves you.</p>
+          </article>
+          <article class="tutorial-card">
+            <h3>👑 Flip 7 Bonus · +15</h3>
+            <p>Collect 7 different numbers in one round to end the round immediately and earn <strong>+15 bonus points</strong>.</p>
+          </article>
+          <article class="tutorial-card rules">
+            <h3>✨ Modifiers</h3>
+            <div class="tutorial-chips"><span class="tutorial-chip gold">+2</span><span class="tutorial-chip gold">+4</span><span class="tutorial-chip gold">+6</span><span class="tutorial-chip gold">+8</span><span class="tutorial-chip gold">+10</span></div>
+            <p>Add bonus points. They can't bust you and don't count toward 7 unique numbers.</p>
+          </article>
+          <article class="tutorial-card rules">
+            <h3>✖ Multiplier</h3>
+            <div class="tutorial-chips"><span class="tutorial-chip gold">×2</span></div>
+            <p>Doubles the sum of unique number cards before modifiers and Flip 7 bonus.</p>
+          </article>
+          <article class="tutorial-card rules">
+            <h3>❄ Freeze</h3>
+            <div class="tutorial-chips"><span class="tutorial-chip ice">❄ Freeze</span></div>
+            <p>Force any active player to STAY and lock in their current points.</p>
+          </article>
+          <article class="tutorial-card rules">
+            <h3>⚡ Flip Three</h3>
+            <div class="tutorial-chips"><span class="tutorial-chip coral">⚡ Flip 3</span></div>
+            <p>Force any active player to draw 3 cards in a row; stops early on bust or Flip 7.</p>
+          </article>
+          <article class="tutorial-card rules">
+            <h3>🛡 Second Chance</h3>
+            <div class="tutorial-chips"><span class="tutorial-chip emerald">🛡 2nd Chance</span></div>
+            <p>Block 1 duplicate: discard the duplicate and shield instead of busting.</p>
+          </article>
+        </div>
+        <div class="formula-card">(Sum of Unique Numbers) × (2 if ×2 card) + (+Modifiers) + (15 if Flip 7)</div>
+      </div>
     </div>
   </div>
 
@@ -323,10 +525,17 @@
     let myPlayerId = "";
     let activeUserName = "";
     let pollTimer = null;
+    let chatTimer = null;
     let botTimer = null;
     let onlineSaveQueue = Promise.resolve(true);
     let inviteOpen = true;
     let victoryShown = false;
+    let roomChatMessages = [];
+    let chatSeenIds = new Set();
+    let chatUnreadCount = 0;
+    let chatOpen = false;
+    let chatInitialized = false;
+    let chatLastSentAt = 0;
     let game = makeEmptyGame();
 
     function makeEmptyGame() {
@@ -350,10 +559,29 @@
       return FIREBASE_DB_URL.replace(/\/+$/, "");
     }
     function normalizeRoomCode(code) {
-      return String(code || "").trim().toUpperCase();
+      return String(code || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
     }
     function gameRoomUrl(code) {
       return dbBase() + "/flip7_games/" + encodeURIComponent(normalizeRoomCode(code)) + ".json";
+    }
+    function gameChatUrl(code) {
+      return dbBase() + "/flip7_games/" + encodeURIComponent(normalizeRoomCode(code)) + "/chat.json";
+    }
+    async function readFirebaseJson(response, operation) {
+      const body = await response.text();
+      let data = null;
+      if (body) {
+        try {
+          data = JSON.parse(body);
+        } catch (error) {
+          throw new Error(`${operation} returned invalid JSON (${response.status}).`);
+        }
+      }
+      if (!response.ok) {
+        const detail = typeof data?.error === "string" ? data.error : body || response.statusText;
+        throw new Error(`${operation} failed (${response.status}): ${detail}`);
+      }
+      return data;
     }
     function uid(prefix) {
       return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -425,6 +653,12 @@
       const flat = player.modifiers.reduce((total, card) => total + (card.value === "x2" ? 0 : Number(card.value)), 0);
       return sum * (x2 ? 2 : 1) + flat + (numbers.length >= 7 ? 15 : 0);
     }
+    function currentRoundLeaders() {
+      const eligible = game.players.filter(player => !player.bust);
+      if (!eligible.some(player => player.roundNumbers.length || player.modifiers.length)) return new Set();
+      const highScore = Math.max(...eligible.map(roundScore));
+      return new Set(eligible.filter(player => roundScore(player) === highScore).map(player => player.id));
+    }
     function bankPlayer(player) {
       if (player.roundBanked || player.bust) return 0;
       const points = roundScore(player);
@@ -448,6 +682,139 @@
     }
     function isHost() {
       return selectedMode !== "online" || game.hostId === myPlayerId;
+    }
+
+    function setChatStatus(message) {
+      const status = document.getElementById("chatStatus");
+      status.textContent = message;
+      status.classList.toggle("hidden", !message);
+    }
+    function resetRoomChat() {
+      roomChatMessages = [];
+      chatSeenIds = new Set();
+      chatUnreadCount = 0;
+      chatOpen = false;
+      chatInitialized = false;
+      setChatStatus("");
+      renderChat();
+    }
+    function updateChatToggle() {
+      const badge = document.getElementById("chatUnread");
+      badge.textContent = chatUnreadCount > 99 ? "99+" : String(chatUnreadCount);
+      badge.classList.toggle("hidden", chatUnreadCount === 0);
+      document.getElementById("chatToggle").setAttribute("aria-expanded", String(chatOpen));
+      document.getElementById("chatContent").classList.toggle("hidden", !chatOpen);
+      document.getElementById("chatToggleIcon").textContent = chatOpen ? "−" : "＋";
+      if (chatOpen) chatUnreadCount = 0;
+      badge.classList.toggle("hidden", chatUnreadCount === 0);
+    }
+    function renderChat() {
+      const list = document.getElementById("chatMessages");
+      list.replaceChildren();
+      document.getElementById("chatModeHint").textContent = selectedMode === "online"
+        ? "Room messages sync with Firebase."
+        : "Local chat — messages stay on this device.";
+      for (const message of roomChatMessages) {
+        const row = document.createElement("article");
+        row.className = "chat-message";
+        const meta = document.createElement("div");
+        meta.className = "chat-meta";
+        const sender = document.createElement("strong");
+        sender.textContent = String(message.senderName || "Player");
+        meta.append(sender);
+        if (selectedMode === "online" && message.playerId === game.hostId) {
+          const host = document.createElement("span");
+          host.className = "badge host-badge";
+          host.textContent = "HOST";
+          meta.append(host);
+        }
+        const time = document.createElement("time");
+        const date = new Date(Number(message.timestamp) || Date.now());
+        time.dateTime = date.toISOString();
+        time.textContent = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        meta.append(time);
+        const text = document.createElement("div");
+        text.className = "chat-message-text";
+        text.textContent = String(message.text || "");
+        row.append(meta, text);
+        list.append(row);
+      }
+      updateChatToggle();
+      list.scrollTop = list.scrollHeight;
+    }
+    function updateRoomChat(messages) {
+      const next = [...messages].sort((a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0)).slice(-100);
+      if (chatInitialized) {
+        for (const message of next) {
+          const id = String(message.id || "");
+          if (id && !chatSeenIds.has(id) && message.playerId !== myPlayerId && !chatOpen) chatUnreadCount++;
+        }
+      }
+      for (const message of next) {
+        if (message.id) chatSeenIds.add(String(message.id));
+      }
+      roomChatMessages = next;
+      chatInitialized = true;
+      renderChat();
+    }
+    async function fetchRoomChat(code) {
+      const response = await fetch(gameChatUrl(code));
+      const value = await readFirebaseJson(response, "Chat read");
+      const messages = value && typeof value === "object"
+        ? Object.entries(value).map(([key, message]) => ({ ...message, id: message?.id || key }))
+        : [];
+      updateRoomChat(messages);
+    }
+    function currentChatSender() {
+      if (selectedMode === "online") {
+        const player = game.players.find(candidate => candidate.id === myPlayerId);
+        return player ? { id: player.id, name: player.name } : null;
+      }
+      const player = selectedMode === "bots"
+        ? game.players.find(candidate => candidate.type === "human")
+        : activePlayer();
+      return player ? { id: player.id, name: player.name } : null;
+    }
+    async function sendChatMessage(event) {
+      event.preventDefault();
+      const text = document.getElementById("chatInput").value.trim().slice(0, 200);
+      if (!text) return;
+      const now = Date.now();
+      if (now - chatLastSentAt < 1000) {
+        setChatStatus("Wait a moment before sending another message.");
+        return;
+      }
+      const sender = currentChatSender();
+      if (!sender) {
+        setChatStatus("Join the room before chatting.");
+        return;
+      }
+      chatLastSentAt = now;
+      setChatStatus("");
+      const message = {
+        id: uid("m"),
+        playerId: sender.id,
+        senderName: String(sender.name).slice(0, 24),
+        text,
+        timestamp: now
+      };
+      document.getElementById("chatInput").value = "";
+      if (selectedMode !== "online") {
+        updateRoomChat([...roomChatMessages, message]);
+        return;
+      }
+      try {
+        const response = await fetch(gameChatUrl(activeRoom), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(message)
+        });
+        if (!response.ok) await readFirebaseJson(response, "Chat send");
+        updateRoomChat([...roomChatMessages, message]);
+      } catch (error) {
+        console.error("Room chat send failed:", error);
+        setChatStatus(error.message || "Couldn't send message.");
+      }
     }
 
     function renderSetup() {
@@ -767,6 +1134,7 @@
         document.getElementById("gameArea").classList.remove("hidden");
         renderGame();
       }
+      renderChat();
       if (selectedMode === "bots" && game.status === "playing" && activePlayer()?.type === "bot") {
         clearTimeout(botTimer);
         botTimer = setTimeout(botAction, 650);
@@ -775,26 +1143,35 @@
     function renderGame() {
       document.getElementById("roundBadge").textContent = "Round " + game.round;
       const grid = document.getElementById("playerGrid");
+      const leaders = currentRoundLeaders();
+      const tied = leaders.size > 1;
       grid.innerHTML = game.players.map((player,index) => {
         const active = index === game.activeIndex && game.status === "playing";
         const host = selectedMode === "online" && player.id === game.hostId;
+        const leading = leaders.has(player.id);
         const statuses = [
           player.secondChance ? `<span class="badge shield">🛡 Second Chance</span>` : "",
           player.stayed ? `<span class="badge stay">Stayed</span>` : "",
           player.frozen ? `<span class="badge freeze">❄ Frozen</span>` : "",
           player.bust ? `<span class="badge bust">Bust</span>` : "",
-          player.flipSeven ? `<span class="badge flip7">★ Flip 7</span>` : ""
+          player.flipSeven ? `<span class="badge flip7">★ Flip 7</span>` : "",
+          leading ? `<span class="badge ${tied?"tied-badge":"leading-badge"}">${tied?"TIED":"👑 LEADING"}</span>` : ""
         ].join("");
         const cards = [...player.roundNumbers, ...player.modifiers].map(cardMarkup).join("");
         const shieldCard = player.secondChance
           ? `<div class="card secondchance" title="Second Chance"><span class="corner">🛡</span><span class="face">🛡</span></div>`
           : "";
         return `
-          <article class="player-board ${active?"active":""} ${player.bust?"bust":""}">
+          <article class="player-board ${active?"active":""} ${player.bust?"bust":""} ${leading?(tied?"tied-leading":"leading"):""}">
             <div class="player-name"><span>${active?"▶ ":""}${escapeHtml(player.name)}${player.type==="bot"? " 🤖":""} ${host?'<span class="badge host-badge">HOST</span>':""}</span><span class="player-score">${player.score} pts</span></div>
             <div class="status-row">${statuses}</div>
             <div class="player-cards">${shieldCard}${cards || '<span class="badge">No cards yet</span>'}</div>
-            <div class="badge" style="margin-top:8px;display:inline-block;">Round: ${roundScore(player)} pts</div>
+            <div class="score-grid" role="table" aria-label="Score summary for ${escapeHtml(player.name)}">
+              <span class="score-cell score-label" role="columnheader">ROUND</span>
+              <span class="score-cell score-label" role="columnheader">TOTAL</span>
+              <strong class="score-cell score-value" role="cell">${player.bust?0:roundScore(player)}</strong>
+              <strong class="score-cell score-value score-total" role="cell">${player.score}</strong>
+            </div>
             ${selectedMode === "online" && isHost() && player.id !== game.hostId ? `<button class="danger kick-button" type="button" data-kick="${escapeHtml(player.id)}" title="Remove player">Kick</button>` : ""}
           </article>`;
       }).join("");
@@ -832,19 +1209,32 @@
         activeRoom = code;
         myPlayerId = uid("p");
         activeUserName = name;
-        localStorage.setItem(MY_GAME_ID_PREFIX + code, myPlayerId);
-        localStorage.setItem(HOST_ID_PREFIX + code, myPlayerId);
+        try {
+          localStorage.setItem(MY_GAME_ID_PREFIX + code, myPlayerId);
+          localStorage.setItem(HOST_ID_PREFIX + code, myPlayerId);
+        } catch (error) {
+          console.warn("Could not save this room's player ID:", error);
+        }
         game = makeEmptyGame();
         game.status = "lobby";
         game.roomCode = code;
         game.hostId = myPlayerId;
         game.players = [makePlayer(myPlayerId, name, "human")];
+        game.revision = 1;
+        game.updated = Date.now();
         selectedMode = "online";
-        const saved = await saveOnlineGame();
-        if (!saved) throw new Error("Could not save the room. Try again.");
+        const response = await fetch(gameRoomUrl(code), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(game)
+        });
+        await readFirebaseJson(response, "Room creation");
+        try { localStorage.setItem(LOCAL_GAME_PREFIX + code, JSON.stringify(game)); } catch (error) {}
+        resetRoomChat();
         showOnlineNotice("");
         showRoomLobby();
       } catch (error) {
+        console.error("Room creation failed:", error);
         showOnlineNotice(error.message || "Could not create room.");
       }
     }
@@ -854,9 +1244,11 @@
         const code = normalizeRoomCode(document.getElementById("onlineCode").value);
         if (!code) { document.getElementById("onlineCode").focus(); return; }
         document.getElementById("onlineCode").value = code;
+        if (!/^[A-Z0-9]{1,6}$/.test(code)) throw new Error("Room codes must use 1–6 letters or numbers.");
         activeRoom = code;
         activeUserName = name;
         selectedMode = "online";
+        resetRoomChat();
         const remote = await fetchOnlineGame(code);
         if (!remote) throw new Error("Room not found. Check the code or create a room.");
         let savedId = "";
@@ -870,22 +1262,26 @@
           player = await appendOnlinePlayer(code, newPlayer);
         }
         myPlayerId = player.id;
-        localStorage.setItem(MY_GAME_ID_PREFIX + code, myPlayerId);
-        if (game.hostId === myPlayerId) localStorage.setItem(HOST_ID_PREFIX + code, myPlayerId);
+        try {
+          localStorage.setItem(MY_GAME_ID_PREFIX + code, myPlayerId);
+          if (game.hostId === myPlayerId) localStorage.setItem(HOST_ID_PREFIX + code, myPlayerId);
+        } catch (storageError) {
+          console.warn("Could not persist this room's player ID:", storageError);
+        }
         showOnlineNotice("");
         showRoomLobby();
       } catch (error) {
+        console.error("Room join failed:", error);
         showOnlineNotice(error.message || "Could not join room.");
       }
     }
     async function fetchOnlineGame(code) {
       const normalized = normalizeRoomCode(code);
       const response = await fetch(gameRoomUrl(normalized), { headers: { "X-Firebase-ETag": "true" } });
-      if (!response.ok) throw new Error(`Room read failed (${response.status}).`);
-      const remote = await response.json();
+      const remote = await readFirebaseJson(response, "Room read");
       if (remote) {
         game = remote;
-        if (game.hostId) localStorage.setItem(HOST_ID_PREFIX + normalized, game.hostId);
+        try { if (game.hostId) localStorage.setItem(HOST_ID_PREFIX + normalized, game.hostId); } catch (error) {}
       }
       return remote;
     }
@@ -893,8 +1289,7 @@
       const room = normalizeRoomCode(code);
       for (let attempt = 0; attempt < 5; attempt++) {
         const read = await fetch(gameRoomUrl(room), { headers: { "X-Firebase-ETag": "true" } });
-        if (!read.ok) throw new Error(`Room read failed (${read.status}).`);
-        const remote = await read.json();
+        const remote = await readFirebaseJson(read, "Room read");
         if (!remote || !Array.isArray(remote.players)) throw new Error("Room not found. Check the code or create a room.");
         if (remote.status !== "lobby") throw new Error("This game has already started.");
         const existing = remote.players.find(player => player.id === newPlayer.id);
@@ -916,7 +1311,10 @@
           body: JSON.stringify(updated)
         });
         if (write.status === 412) continue;
-        if (!write.ok) throw new Error(`Room join failed (${write.status}).`);
+        if (!write.ok) {
+          await readFirebaseJson(write, "Room join");
+          throw new Error("Room join failed.");
+        }
         game = updated;
         try { localStorage.setItem(LOCAL_GAME_PREFIX + room, JSON.stringify(updated)); } catch (error) {}
         return newPlayer;
@@ -934,8 +1332,7 @@
       const snapshot = JSON.parse(JSON.stringify(game));
       onlineSaveQueue = onlineSaveQueue.then(async () => {
         const read = await fetch(gameRoomUrl(room), { headers: { "X-Firebase-ETag": "true" } });
-        if (!read.ok) throw new Error(`Room read failed (${read.status}).`);
-        const remote = await read.json();
+        const remote = await readFirebaseJson(read, "Room read");
         if (remote && Number(remote.revision || 0) !== baseRevision) {
           if (remote.hostId) localStorage.setItem(HOST_ID_PREFIX + room, remote.hostId);
           game = remote;
@@ -949,7 +1346,7 @@
           body: JSON.stringify(snapshot)
         });
         if (write.status === 412) throw new Error("Room changed on another device. Try your move again.");
-        if (!write.ok) throw new Error(`Room save failed (${write.status}).`);
+        if (!write.ok) await readFirebaseJson(write, "Room save");
         try { localStorage.setItem(LOCAL_GAME_PREFIX + room, JSON.stringify(snapshot)); } catch (error) {}
         return true;
       }).catch(error => {
@@ -965,7 +1362,12 @@
     }
     function startPolling() {
       clearInterval(pollTimer);
+      clearInterval(chatTimer);
       if (!activeRoom) return;
+      fetchRoomChat(activeRoom).catch(error => {
+        console.error("Room chat load failed:", error);
+        setChatStatus(error.message || "Couldn't load room chat.");
+      });
       pollTimer = setInterval(async () => {
         const before = game.revision;
         try {
@@ -974,6 +1376,12 @@
         } catch (error) {
           console.error("Room polling failed:", error);
         }
+      }, 1200);
+      chatTimer = setInterval(() => {
+        fetchRoomChat(activeRoom).catch(error => {
+          console.error("Room chat polling failed:", error);
+          setChatStatus(error.message || "Couldn't refresh room chat.");
+        });
       }, 1200);
     }
     function showRoomLobby() {
@@ -1059,8 +1467,10 @@
 
       document.getElementById("leaveOnlineBtn").addEventListener("click", () => {
         clearInterval(pollTimer);
+        clearInterval(chatTimer);
         activeRoom = null;
         myPlayerId = "";
+        resetRoomChat();
         game = makeEmptyGame();
         selectedMode = "online";
         document.getElementById("roomPanel").classList.add("hidden");
@@ -1125,6 +1535,37 @@
     document.getElementById("hitBtn").addEventListener("click", hitCard);
     document.getElementById("stayBtn").addEventListener("click", stayTurn);
     document.getElementById("nextRoundBtn").addEventListener("click", nextRound);
+    const tutorialModal = document.getElementById("tutorialModal");
+    const openTutorial = () => tutorialModal.classList.add("open");
+    const closeTutorial = () => tutorialModal.classList.remove("open");
+    document.getElementById("setupHowToBtn").addEventListener("click", openTutorial);
+    document.getElementById("gameHowToBtn").addEventListener("click", openTutorial);
+    document.getElementById("closeTutorialBtn").addEventListener("click", closeTutorial);
+    tutorialModal.addEventListener("click", event => {
+      if (event.target === tutorialModal) closeTutorial();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") closeTutorial();
+    });
+    document.getElementById("chatToggle").addEventListener("click", () => {
+      chatOpen = !chatOpen;
+      if (chatOpen && selectedMode === "online" && activeRoom) {
+        fetchRoomChat(activeRoom).catch(error => {
+          console.error("Room chat refresh failed:", error);
+          setChatStatus(error.message || "Couldn't refresh room chat.");
+        });
+      } else {
+        renderChat();
+      }
+      updateChatToggle();
+    });
+    document.getElementById("chatForm").addEventListener("submit", sendChatMessage);
+    document.getElementById("chatInput").addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        document.getElementById("chatForm").requestSubmit();
+      }
+    });
     document.getElementById("closeModalBtn").addEventListener("click", () => document.getElementById("gameModal").classList.remove("open"));
     document.getElementById("playAgainBtn").addEventListener("click", () => {
       if (selectedMode === "online" && !isHost()) return;
@@ -1167,6 +1608,7 @@
       document.getElementById("onlineCode").value = normalizedCode;
       joinOnlineRoom();
     }
+    renderChat();
   </script>
 </body>
 </html>

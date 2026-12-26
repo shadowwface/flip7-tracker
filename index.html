@@ -89,6 +89,34 @@
       font-size: 0.88rem;
     }
 
+    .play-game-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 10px;
+      padding: 10px 16px;
+      background: var(--accent);
+      border: 1px solid var(--accent-hover);
+      border-radius: 10px;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.22);
+      color: #172033;
+      font-weight: 850;
+      text-decoration: none;
+      transition: transform 140ms ease, background 140ms ease, box-shadow 140ms ease;
+    }
+
+    .play-game-cta:hover {
+      background: var(--accent-hover);
+      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.24);
+      transform: translateY(-2px);
+    }
+
+    .play-game-cta:focus-visible {
+      outline: 3px solid rgba(209, 154, 170, 0.45);
+      outline-offset: 3px;
+    }
+
     .mode-switch {
       display: inline-flex;
       flex-shrink: 0;
@@ -803,7 +831,7 @@
       <div class="title-group">
         <h1>Flip 7 Score Tracker</h1>
         <p>Solo scoring or a multiplayer lobby</p>
-        <a href="game.html" style="display:inline-block;margin-top:8px;color:var(--primary);font-weight:900;text-decoration:none;">🎴 Play Flip 7</a>
+        <a class="play-game-cta" href="game.html">🎮 Play Flip 7</a>
       </div>
       <div class="mode-switch" aria-label="Game mode">
         <button class="mode-btn active" id="modeSoloBtn" type="button">Solo</button>
