@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flip 7 - Retro Card Game</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --teal: #2BA8A2;
+      --teal-dark: #1E8C86;
+      --teal-light: #3CC4BD;
+      --cream: #FFF8E7;
+      --gold: #FFD23F;
+      --coral: #EF6C4A;
+      --sky: #5DADE2;
+      --ink: #183D3D;
+      --paper: #F5EBC8;
+      --shadow: rgba(24, 61, 61, .22);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: Georgia, "Times New Roman", serif;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(255,255,255,.09) 0 2px, transparent 3px),
+        radial-gradient(circle at 80% 70%, rgba(255,255,255,.07) 0 2px, transparent 3px),
+        linear-gradient(135deg, var(--teal-dark), var(--teal));
+      background-size: 28px 28px, 34px 34px, auto;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .shell { max-width: 1180px; margin: 0 auto; padding: 18px; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: white;
+      margin-bottom: 14px;
+    }
+    .topbar h1 {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 44px);
+      letter-spacing: 2px;
+      text-shadow: 3px 3px 0 var(--teal-dark);
+    }
+    .back-link {
+      color: var(--ink);
+      background: var(--cream);
+      border: 3px solid var(--ink);
+      border-radius: 999px;
+      box-shadow: 0 4px 0 var(--ink);
+      padding: 9px 13px;
+      font-weight: 900;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .panel {
+      background: var(--cream);
+      border: 4px solid var(--ink);
+      border-radius: 18px;
+      box-shadow: 0 8px 0 rgba(24,61,61,.55), 0 16px 30px var(--shadow);
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+    .mode-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .mode-tab, .primary, .secondary, .danger {
+      border: 3px solid var(--ink);
+      border-radius: 12px;
+      min-height: 44px;
+      padding: 9px 12px;
+      font-weight: 900;
+    }
+    .mode-tab, .secondary { background: var(--cream); color: var(--ink); }
+    .mode-tab.active { background: var(--gold); box-shadow: inset 0 -4px 0 rgba(239,108,74,.35); }
+    .primary { background: var(--teal); color: white; }
+    .primary:disabled, .secondary:disabled, .danger:disabled, button:disabled {
+      opacity: .48; cursor: not-allowed;
+    }
+    .danger { background: var(--coral); color: white; }
+    .setup-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+    .field { display: grid; gap: 5px; font-weight: 900; }
+    input, select {
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      background: white;
+      min-height: 42px;
+      padding: 8px 10px;
+      color: var(--ink);
+    }
+    .hidden { display: none !important; }
+    .lobby-fields { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
+    .player-setups { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin: 10px 0; }
+    .game-head {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 10px; margin-bottom: 12px;
+    }
+    .round-badge {
+      background: var(--gold); border: 3px solid var(--ink); border-radius: 999px;
+      padding: 7px 12px; font-weight: 900;
+    }
+    .player-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .player-board {
+      position: relative;
+      background: rgba(255,248,231,.96);
+      border: 4px solid var(--ink);
+      border-radius: 16px;
+      padding: 12px;
+      min-height: 210px;
+      box-shadow: 0 6px 0 rgba(24,61,61,.38);
+      transition: transform .18s, box-shadow .18s;
+    }
+    .player-board.active {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 4px var(--gold), 0 8px 0 var(--ink), 0 0 24px rgba(255,210,63,.85);
+      transform: translateY(-3px);
+    }
+    .player-board.bust { border-color: var(--coral); }
+    .player-name { display: flex; justify-content: space-between; gap: 8px; font-weight: 900; }
+    .player-score { font-size: 24px; color: var(--teal-dark); }
+    .status-row { display: flex; flex-wrap: wrap; gap: 5px; min-height: 24px; margin: 7px 0; }
+    .badge {
+      border: 2px solid var(--ink); border-radius: 999px; padding: 3px 7px;
+      background: var(--paper); font-size: 12px; font-weight: 900;
+    }
+    .badge.bust { background: var(--coral); color: white; }
+    .badge.freeze { background: var(--sky); }
+    .badge.stay { background: var(--gold); }
+    .badge.shield { background: var(--sky); }
+    .badge.flip7 { background: var(--gold); }
+    .player-cards { display: flex; align-items: end; flex-wrap: wrap; gap: 6px; min-height: 78px; }
+    .card {
+      position: relative;
+      width: 54px;
+      height: 76px;
+      flex: 0 0 54px;
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      background: var(--cream);
+      box-shadow: 2px 4px 0 rgba(24,61,61,.25);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      font-weight: 1000;
+      animation: flipIn .34s ease-out;
+    }
+    .card::before {
+      content: "";
+      position: absolute;
+      width: 90px; height: 90px;
+      opacity: .12;
+      background: repeating-conic-gradient(from 10deg, var(--ink) 0 10deg, transparent 10deg 20deg);
+      border-radius: 50%;
+    }
+    .card .corner {
+      position: absolute; left: 4px; top: 2px; z-index: 2;
+      font-size: 11px;
+    }
+    .card .face { position: relative; z-index: 2; font-size: 23px; }
+    .card.modifier { background: var(--gold); }
+    .card.modifier.x2 { background: var(--coral); color: white; }
+    .card.freeze { background: var(--sky); color: white; }
+    .card.flipthree { background: var(--coral); color: white; }
+    .card.secondchance { background: var(--cream); color: var(--teal-dark); }
+    .card.secondchance .face { font-size: 25px; }
+    @keyframes flipIn {
+      0% { transform: perspective(300px) rotateY(90deg) scale(.75); opacity: 0; }
+      100% { transform: perspective(300px) rotateY(0) scale(1); opacity: 1; }
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .controls button { min-height: 58px; font-size: 18px; }
+    .hit { background: var(--gold); }
+    .stay { background: var(--teal); color: white; }
+    .action-picker {
+      display: grid;
+      grid-template-columns: minmax(0,1fr) auto;
+      gap: 8px;
+      align-items: end;
+      margin-top: 10px;
+      padding: 10px;
+      border: 3px dashed var(--coral);
+      border-radius: 12px;
+    }
+    .action-picker .targets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .target-btn { min-height: 38px; }
+    .log {
+      max-height: 150px;
+      overflow: auto;
+      background: rgba(255,248,231,.78);
+      border: 3px solid var(--ink);
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+    }
+    .log div { padding: 3px 0; border-bottom: 1px solid rgba(24,61,61,.12); }
+    .room-layout { display: grid; grid-template-columns: 1fr 1.2fr; gap: 12px; }
+    .invite-panel { position: relative; }
+    .room-code { font-size: 30px; letter-spacing: 5px; color: var(--teal-dark); font-weight: 900; }
+    .invite-row { display: grid; grid-template-columns: 132px 1fr; gap: 10px; align-items: center; }
+    #qrcode { width: 132px; height: 132px; border: 3px solid var(--ink); background: white; }
+    #qrcode img, #qrcode canvas { display: block; }
+    .share-url { word-break: break-all; font-family: Arial, sans-serif; font-size: 12px; }
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50;
+      display: none; place-items: center;
+      background: rgba(24,61,61,.72);
+      padding: 18px;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      width: min(520px, 100%);
+      background: var(--cream);
+      border: 5px solid var(--ink);
+      border-radius: 18px;
+      box-shadow: 0 10px 0 var(--ink);
+      padding: 18px;
+    }
+    .leaderboard { list-style: none; padding: 0; margin: 12px 0; }
+    .leaderboard li {
+      display: flex; justify-content: space-between;
+      border-bottom: 2px solid rgba(24,61,61,.15);
+      padding: 9px 4px; font-weight: 900;
+    }
+    .confetti {
+      position: fixed; z-index: 60; width: 9px; height: 14px;
+      pointer-events: none; animation: confettiFall 1.8s ease-in forwards;
+    }
+    @keyframes confettiFall {
+      0% { transform: translate(0,0) rotate(0); opacity: 1; }
+      100% { transform: translate(var(--dx), 70vh) rotate(720deg); opacity: 0; }
+    }
+    @media (max-width: 760px) {
+      .shell { padding: 10px; }
+      .topbar { align-items: flex-start; }
+      .topbar h1 { font-size: 25px; }
+      .mode-tabs { grid-template-columns: 1fr; }
+      .setup-grid, .lobby-fields, .room-layout, .action-picker { grid-template-columns: 1fr; }
+      .player-setups { grid-template-columns: 1fr; }
+      .player-grid { grid-template-columns: 1fr; }
+      .invite-row { grid-template-columns: 132px minmax(0,1fr); }
+      .controls { grid-template-columns: 1fr 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .card { animation: none; }
+      .confetti { display: none; }
+      .player-board.active { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <h1>FLIP 7</h1>
+      <a class="back-link" href="index.html">Back to Score Tracker</a>
+    </header>
+
+    <section class="panel" id="modePanel">
+      <div class="mode-tabs" aria-label="Choose game mode">
+        <button class="mode-tab active" type="button" data-mode="bots">🤖 vs. Bots</button>
+        <button class="mode-tab" type="button" data-mode="pass">👥 Pass &amp; Play</button>
+        <button class="mode-tab" type="button" data-mode="online">🌐 Online Multiplayer</button>
+      </div>
+      <div id="setupArea" style="margin-top:12px;"></div>
+    </section>
+
+    <section class="panel hidden" id="roomPanel">
+      <div id="lobbyView"></div>
+    </section>
+
+    <main class="hidden" id="gameArea">
+      <div class="panel">
+        <div class="game-head">
+          <div class="round-badge" id="roundBadge">Round 1</div>
+          <button class="secondary" id="nextRoundBtn" type="button">Next Round</button>
+        </div>
+        <div class="player-grid" id="playerGrid"></div>
+        <div class="controls" id="turnControls">
+          <button class="primary hit" id="hitBtn" type="button">Hit — Flip Card</button>
+          <button class="primary stay" id="stayBtn" type="button">Stay — Bank Points</button>
+        </div>
+        <div class="action-picker hidden" id="actionPicker">
+          <div>
+            <strong id="actionPrompt">Choose a target</strong>
+            <div class="targets" id="actionTargets"></div>
+          </div>
+        </div>
+      </div>
+      <div class="panel log" id="actionLog" aria-live="polite"></div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="gameModal" role="dialog" aria-modal="true" aria-labelledby="gameModalTitle">
+    <div class="modal">
+      <h2 id="gameModalTitle">Game Over</h2>
+      <ol class="leaderboard" id="winnerList"></ol>
+      <button class="primary" id="closeModalBtn" type="button">Close</button>
+      <button class="secondary" id="playAgainBtn" type="button">Play Again</button>
+    </div>
+  </div>
+
+  <script>
+    const FIREBASE_DB_URL = "https://flip7-8e0b2-default-rtdb.europe-west1.firebasedatabase.app/";
+    const LOCAL_GAME_PREFIX = "flip7_game_room_";
+    const MY_GAME_ID_PREFIX = "flip7_game_my_id_";
+
+    let selectedMode = "bots";
+    let activeRoom = null;
+    let myPlayerId = "";
+    let activeUserName = "";
+    let pollTimer = null;
+    let botTimer = null;
+    let inviteOpen = true;
+    let game = makeEmptyGame();
+
+    function makeEmptyGame() {
+      return {
+        status: "lobby",
+        roomCode: null,
+        hostId: null,
+        activeIndex: 0,
+        round: 1,
+        players: [],
+        deck: [],
+        discard: [],
+        pendingAction: null,
+        log: [],
+        revision: 0,
+        updated: 0
+      };
+    }
+
+    function dbBase() {
+      return FIREBASE_DB_URL.replace(/\/+$/, "");
+    }
+    function uid(prefix) {
+      return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
+    function genRoomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    }
+    function escapeHtml(value) {
+      return String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function makeCard(kind, value, label) {
+      return { id: uid("c"), kind, value, label };
+    }
+    function buildDeck() {
+      const deck = [];
+      deck.push(makeCard("number", 0, "0"));
+      for (let number = 1; number <= 12; number++) {
+        for (let copy = 0; copy < number; copy++) deck.push(makeCard("number", number, String(number)));
+      }
+      for (const value of [2,4,6,8,10]) deck.push(makeCard("modifier", value, "+" + value));
+      deck.push(makeCard("modifier", "x2", "×2"));
+      for (let i = 0; i < 3; i++) {
+        deck.push(makeCard("action", "freeze", "Freeze"));
+        deck.push(makeCard("action", "flipthree", "Flip Three"));
+        deck.push(makeCard("action", "secondchance", "Second Chance"));
+      }
+      if (deck.length !== 94) console.warn("Deck card count is", deck.length);
+      return shuffle(deck);
+    }
+    function shuffle(cards) {
+      for (let i = cards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cards[i], cards[j]] = [cards[j], cards[i]];
+      }
+      return cards;
+    }
+    function ensureDeck() {
+      if (!game.deck.length) {
+        game.deck = shuffle([...(game.discard || [])]);
+        game.discard = [];
+      }
+      if (!game.deck.length) game.deck = buildDeck();
+    }
+    function drawCard() {
+      ensureDeck();
+      return game.deck.pop();
+    }
+    function makePlayer(id, name, type="human") {
+      return {
+        id, name, type,
+        score: 0,
+        roundNumbers: [],
+        modifiers: [],
+        secondChance: false,
+        stayed: false,
+        frozen: false,
+        bust: false,
+        flipSeven: false,
+        roundBanked: false
+      };
+    }
+    function uniqueNumbers(player) {
+      return [...new Set(player.roundNumbers.map(card => card.value))];
+    }
+    function roundScore(player) {
+      const numbers = uniqueNumbers(player);
+      const sum = numbers.reduce((total, value) => total + value, 0);
+      const x2 = player.modifiers.some(card => card.value === "x2");
+      const flat = player.modifiers.reduce((total, card) => total + (card.value === "x2" ? 0 : Number(card.value)), 0);
+      return sum * (x2 ? 2 : 1) + flat + (numbers.length >= 7 ? 15 : 0);
+    }
+    function bankPlayer(player) {
+      if (player.roundBanked || player.bust) return 0;
+      const points = roundScore(player);
+      player.score += points;
+      player.roundBanked = true;
+      return points;
+    }
+    function addLog(message) {
+      game.log = [...(game.log || []), message].slice(-40);
+    }
+    function saveLocalGame() {
+      try { localStorage.setItem("flip7_game_local", JSON.stringify(game)); } catch (error) {}
+    }
+    function canAct() {
+      if (selectedMode === "online") {
+        return game.status === "playing" && game.players[game.activeIndex]?.id === myPlayerId;
+      }
+      return game.status === "playing";
+    }
+    function isHost() {
+      return selectedMode !== "online" || game.hostId === myPlayerId;
+    }
+
+    function renderSetup() {
+      const area = document.getElementById("setupArea");
+      if (selectedMode === "bots") {
+        area.innerHTML = `
+          <div class="setup-grid">
+            <label class="field">Human name
+              <input id="botHumanName" maxlength="24" value="You" />
+            </label>
+            <label class="field">Bots
+              <select id="botCount"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+            </label>
+            <button class="primary" id="startBotsBtn" type="button">Start vs. Bots</button>
+          </div>`;
+        document.getElementById("startBotsBtn").addEventListener("click", startBotsGame);
+      } else if (selectedMode === "pass") {
+        area.innerHTML = `
+          <div class="setup-grid">
+            <label class="field">Number of players
+              <select id="passCount">${[2,3,4,5,6].map(n => `<option${n===4?" selected":""}>${n}</option>`).join("")}</select>
+            </label>
+            <button class="primary" id="buildPassBtn" type="button">Set Player Names</button>
+          </div>
+          <div class="player-setups" id="passNames"></div>
+          <button class="primary hidden" id="startPassBtn" type="button">Start Pass &amp; Play</button>`;
+        const count = document.getElementById("passCount");
+        const names = document.getElementById("passNames");
+        function buildNames() {
+          names.innerHTML = Array.from({length:Number(count.value)}, (_, i) => `
+            <label class="field">Player ${i+1}<input class="pass-name" maxlength="24" value="Player ${i+1}" /></label>`).join("");
+          document.getElementById("startPassBtn").classList.remove("hidden");
+        }
+        document.getElementById("buildPassBtn").addEventListener("click", buildNames);
+        document.getElementById("startPassBtn").addEventListener("click", startPassGame);
+        buildNames();
+      } else {
+        area.innerHTML = `
+          <div class="lobby-fields">
+            <label class="field">Your name<input id="onlineName" maxlength="24" value="Player" /></label>
+            <label class="field">Room code<input id="onlineCode" maxlength="6" placeholder="ROOM CODE" /></label>
+            <button class="primary" id="joinOnlineBtn" type="button">Join / Create</button>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <button class="secondary" id="createOnlineBtn" type="button">Create Room</button>
+          </div>`;
+        document.getElementById("joinOnlineBtn").addEventListener("click", joinOnlineRoom);
+        document.getElementById("createOnlineBtn").addEventListener("click", createOnlineRoom);
+      }
+    }
+
+    function startBotsGame() {
+      const name = document.getElementById("botHumanName").value.trim() || "You";
+      const count = Number(document.getElementById("botCount").value);
+      game = makeEmptyGame();
+      game.status = "playing";
+      game.players = [makePlayer(uid("p"), name, "human")];
+      for (let i = 1; i <= count; i++) game.players.push(makePlayer(uid("p"), "Bot " + i, "bot"));
+      selectedMode = "bots";
+      beginRound();
+    }
+    function startPassGame() {
+      const names = [...document.querySelectorAll(".pass-name")].map(input => input.value.trim()).filter(Boolean);
+      if (names.length < 2) return;
+      game = makeEmptyGame();
+      game.status = "playing";
+      game.players = names.map(name => makePlayer(uid("p"), name, "human"));
+      selectedMode = "pass";
+      beginRound();
+    }
+    function beginRound() {
+      clearTimeout(botTimer);
+      game.status = "playing";
+      game.deck = buildDeck();
+      game.discard = [];
+      game.pendingAction = null;
+      game.players.forEach(player => {
+        player.roundNumbers = [];
+        player.modifiers = [];
+        player.stayed = false;
+        player.frozen = false;
+        player.bust = false;
+        player.flipSeven = false;
+        player.roundBanked = false;
+      });
+      game.activeIndex = 0;
+      addLog("Round " + game.round + " begins.");
+      saveLocalGame();
+      if (selectedMode === "online") saveOnlineGame();
+      renderAll();
+    }
+
+    function playableIndex(afterIndex) {
+      for (let offset = 1; offset <= game.players.length; offset++) {
+        const index = (afterIndex + offset) % game.players.length;
+        const player = game.players[index];
+        if (!player.stayed && !player.frozen && !player.bust && !player.roundBanked) return index;
+      }
+      return -1;
+    }
+    function advanceTurn() {
+      const next = playableIndex(game.activeIndex);
+      if (next >= 0) game.activeIndex = next;
+      else endRound();
+    }
+    function activePlayer() {
+      return game.players[game.activeIndex] || null;
+    }
+
+    function hitCard() {
+      if (!canAct()) return;
+      const player = activePlayer();
+      if (!player || player.stayed || player.frozen || player.bust) return;
+      const card = drawCard();
+      processHitCard(player, card);
+      if (player.bust && game.status === "playing") advanceTurn();
+      saveLocalGame();
+      if (selectedMode === "online") saveOnlineGame();
+      renderAll();
+    }
+    function processHitCard(player, card) {
+      if (!card) return;
+      if (card.kind === "number") {
+        const duplicate = player.roundNumbers.some(existing => existing.value === card.value);
+        if (duplicate) {
+          if (player.secondChance) {
+            player.secondChance = false;
+            game.discard.push(card);
+            addLog(player.name + " used Second Chance against duplicate " + card.label + ".");
+          } else {
+            player.bust = true;
+            game.discard.push(...player.roundNumbers, ...player.modifiers);
+            player.roundNumbers = [];
+            player.modifiers = [];
+            player.roundBanked = false;
+            game.discard.push(card);
+            addLog(player.name + " busted on duplicate " + card.label + ".");
+          }
+        } else {
+          player.roundNumbers.push(card);
+          addLog(player.name + " drew " + card.label + ".");
+          if (uniqueNumbers(player).length >= 7) {
+            player.flipSeven = true;
+            addLog(player.name + " hit Flip 7 and earns +15!");
+            endRound();
+          }
+        }
+      } else if (card.kind === "modifier") {
+        player.modifiers.push(card);
+        addLog(player.name + " drew modifier " + card.label + ".");
+      } else if (card.kind === "action") {
+        if (card.value === "secondchance") {
+          if (player.secondChance) game.discard.push(card);
+          else {
+            player.secondChance = true;
+            addLog(player.name + " gained Second Chance.");
+          }
+        } else {
+          game.discard.push(card);
+          game.pendingAction = { action: card.value, drawerId: player.id };
+          addLog(player.name + " drew " + card.label + ". Choose a target.");
+        }
+      }
+    }
+    function stayTurn() {
+      if (!canAct()) return;
+      const player = activePlayer();
+      if (!player) return;
+      player.stayed = true;
+      const points = bankPlayer(player);
+      addLog(player.name + " stayed and banked " + points + " points.");
+      saveLocalGame();
+      if (selectedMode === "online") saveOnlineGame();
+      advanceTurn();
+      saveLocalGame();
+      if (selectedMode === "online") saveOnlineGame();
+      renderAll();
+    }
+    function chooseActionTarget(targetId) {
+      if (!canAct() || !game.pendingAction) return;
+      const drawer = game.players.find(player => player.id === game.pendingAction.drawerId);
+      const target = game.players.find(player => player.id === targetId);
+      if (!drawer || !target) return;
+      const action = game.pendingAction.action;
+      game.pendingAction = null;
+      if (action === "freeze") {
+        target.frozen = true;
+        const points = bankPlayer(target);
+        addLog(target.name + " was Frozen and banked " + points + " points.");
+      } else if (action === "flipthree") {
+        addLog(drawer.name + " forced " + target.name + " to Flip Three.");
+        for (let i = 0; i < 3; i++) {
+          if (target.bust || target.flipSeven || target.frozen || target.stayed) break;
+          const card = drawCard();
+          if (card?.kind === "action") {
+            if (card.value === "secondchance") {
+              if (!target.secondChance) target.secondChance = true;
+              else game.discard.push(card);
+              addLog(target.name + " gained Second Chance.");
+            } else {
+              const randomTarget = game.players[Math.floor(Math.random()*game.players.length)];
+              if (card.value === "freeze") {
+                randomTarget.frozen = true;
+                bankPlayer(randomTarget);
+                addLog(randomTarget.name + " was Frozen by a chain action.");
+              } else {
+                addLog(card.label + " was drawn during Flip Three.");
+              }
+            }
+          } else {
+            processHitCard(target, card);
+          }
+        }
+      }
+      if (target === activePlayer() && (target.frozen || target.bust || target.stayed)) advanceTurn();
+      if (game.players.every(player => player.stayed || player.frozen || player.bust || player.roundBanked)) endRound();
+      saveLocalGame();
+      if (selectedMode === "online") saveOnlineGame();
+      renderAll();
+    }
+
+    function endRound() {
+      if (game.status !== "playing") return;
+      for (const player of game.players) {
+        if (!player.bust) game.discard.push(...player.roundNumbers, ...player.modifiers);
+      }
+      for (const player of game.players) {
+        if (!player.bust) {
+          const points = bankPlayer(player);
+          if (!player.roundBanked) addLog(player.name + " banked " + points + ".");
+        }
+      }
+      game.status = "round_end";
+      game.pendingAction = null;
+      addLog("Round " + game.round + " complete.");
+      for (const player of game.players) {
+        if (player.score >= 200) {
+          game.status = "gameover";
+          break;
+        }
+      }
+      saveLocalGame();
+      if (selectedMode === "online") saveOnlineGame();
+      renderAll();
+      if (game.status === "gameover") showVictory();
+    }
+    function nextRound() {
+      if (!isHost()) return;
+      if (game.status !== "round_end") return;
+      game.round += 1;
+      beginRound();
+    }
+
+    function botAction() {
+      if (selectedMode !== "bots" || game.status !== "playing") return;
+      const player = activePlayer();
+      if (!player || player.type !== "bot") return;
+      const uniqueCount = uniqueNumbers(player).length;
+      const current = roundScore(player);
+      const shouldStay = uniqueCount >= 5 || current >= 18 || (uniqueCount >= 4 && Math.random() < .55);
+      if (game.pendingAction) {
+        const targets = game.players.filter(p => !p.bust && !p.frozen && !p.stayed);
+        const target = targets.sort((a,b) => roundScore(b)-roundScore(a))[0];
+        if (target) chooseActionTarget(target.id);
+      } else if (shouldStay) {
+        stayTurn();
+      } else {
+        hitCard();
+      }
+    }
+
+    function cardMarkup(card) {
+      if (!card) return "";
+      let css = "card";
+      let face = card.label;
+      let corner = card.label;
+      if (card.kind === "modifier") {
+        css += card.value === "x2" ? " modifier x2" : " modifier";
+      } else if (card.kind === "action") {
+        if (card.value === "freeze") { css += " freeze"; face = "❄<br>Freeze"; corner = "❄"; }
+        if (card.value === "flipthree") { css += " flipthree"; face = "⚡<br>Flip 3"; corner = "⚡"; }
+        if (card.value === "secondchance") { css += " secondchance"; face = "🛡"; corner = "🛡"; }
+      }
+      return `<div class="${css}" title="${escapeHtml(card.label)}"><span class="corner">${escapeHtml(corner)}</span><span class="face">${face}</span></div>`;
+    }
+    function renderAll() {
+      if (game.status === "lobby") {
+        document.getElementById("modePanel").classList.remove("hidden");
+        document.getElementById("roomPanel").classList.remove("hidden");
+        document.getElementById("gameArea").classList.add("hidden");
+        renderLobby();
+      } else {
+        document.getElementById("modePanel").classList.add("hidden");
+        document.getElementById("roomPanel").classList.add("hidden");
+        document.getElementById("gameArea").classList.remove("hidden");
+        renderGame();
+      }
+      if (selectedMode === "bots" && game.status === "playing" && activePlayer()?.type === "bot") {
+        clearTimeout(botTimer);
+        botTimer = setTimeout(botAction, 650);
+      }
+    }
+    function renderGame() {
+      document.getElementById("roundBadge").textContent = "Round " + game.round;
+      const grid = document.getElementById("playerGrid");
+      grid.innerHTML = game.players.map((player,index) => {
+        const active = index === game.activeIndex && game.status === "playing";
+        const statuses = [
+          player.secondChance ? `<span class="badge shield">🛡 Second Chance</span>` : "",
+          player.stayed ? `<span class="badge stay">Stayed</span>` : "",
+          player.frozen ? `<span class="badge freeze">❄ Frozen</span>` : "",
+          player.bust ? `<span class="badge bust">Bust</span>` : "",
+          player.flipSeven ? `<span class="badge flip7">★ Flip 7</span>` : ""
+        ].join("");
+        const cards = [...player.roundNumbers, ...player.modifiers].map(cardMarkup).join("");
+        const shieldCard = player.secondChance
+          ? `<div class="card secondchance" title="Second Chance"><span class="corner">🛡</span><span class="face">🛡</span></div>`
+          : "";
+        return `
+          <article class="player-board ${active?"active":""} ${player.bust?"bust":""}">
+            <div class="player-name"><span>${active?"▶ ":""}${escapeHtml(player.name)}${player.type==="bot"? " 🤖":""}</span><span class="player-score">${player.score} pts</span></div>
+            <div class="status-row">${statuses}</div>
+            <div class="player-cards">${shieldCard}${cards || '<span class="badge">No cards yet</span>'}</div>
+            <div class="badge" style="margin-top:8px;display:inline-block;">Round: ${roundScore(player)} pts</div>
+          </article>`;
+      }).join("");
+      const controls = document.getElementById("turnControls");
+      controls.classList.toggle("hidden", game.status !== "playing");
+      const can = canAct();
+      const waitingForTarget = Boolean(game.pendingAction);
+      document.getElementById("hitBtn").disabled = !can || waitingForTarget;
+      document.getElementById("stayBtn").disabled = !can || waitingForTarget;
+      document.getElementById("nextRoundBtn").classList.toggle("hidden", game.status !== "round_end" || !isHost());
+      const actionPicker = document.getElementById("actionPicker");
+      if (game.pendingAction && canAct()) {
+        actionPicker.classList.remove("hidden");
+        const actionLabel = game.pendingAction.action === "freeze" ? "Freeze" : "Flip Three";
+        document.getElementById("actionPrompt").textContent = "Choose a target for " + actionLabel;
+        document.getElementById("actionTargets").innerHTML = game.players
+          .filter(player => !player.bust && !player.frozen && !player.stayed)
+          .map(player => `<button class="secondary target-btn" type="button" data-target="${escapeHtml(player.id)}">${escapeHtml(player.name)}</button>`).join("");
+        actionPicker.querySelectorAll("[data-target]").forEach(button => button.addEventListener("click", () => chooseActionTarget(button.dataset.target)));
+      } else {
+        actionPicker.classList.add("hidden");
+      }
+      document.getElementById("actionLog").innerHTML = (game.log || []).map(item => `<div>${escapeHtml(item)}</div>`).join("");
+    }
+
+    async function createOnlineRoom() {
+      const name = document.getElementById("onlineName").value.trim() || "Host";
+      const code = genRoomCode();
+      activeRoom = code;
+      myPlayerId = uid("p");
+      activeUserName = name;
+      localStorage.setItem(MY_GAME_ID_PREFIX + code, myPlayerId);
+      game = makeEmptyGame();
+      game.status = "lobby";
+      game.roomCode = code;
+      game.hostId = myPlayerId;
+      game.players = [makePlayer(myPlayerId, name, "human")];
+      selectedMode = "online";
+      await saveOnlineGame();
+      showRoomLobby();
+    }
+    async function joinOnlineRoom() {
+      const name = document.getElementById("onlineName").value.trim() || "Player";
+      const code = (document.getElementById("onlineCode").value.trim() || "").toUpperCase();
+      if (!code) { document.getElementById("onlineCode").focus(); return; }
+      activeRoom = code;
+      activeUserName = name;
+      selectedMode = "online";
+      await fetchOnlineGame(code);
+      if (!game || game.status === "lobby") {
+        if (!game || game.status !== "lobby") game = makeEmptyGame();
+        if (!game.roomCode) game.roomCode = code;
+        let savedId = "";
+        try { savedId = localStorage.getItem(MY_GAME_ID_PREFIX + code) || ""; } catch (error) {}
+        let player = game.players.find(p => p.id === savedId) || game.players.find(p => p.name.toLowerCase() === name.toLowerCase());
+        if (!player) {
+          myPlayerId = uid("p");
+          player = makePlayer(myPlayerId, name, "human");
+          game.players.push(player);
+        } else {
+          myPlayerId = player.id;
+        }
+        if (!game.hostId) game.hostId = game.players[0]?.id || myPlayerId;
+        localStorage.setItem(MY_GAME_ID_PREFIX + code, myPlayerId);
+        game.status = "lobby";
+        await saveOnlineGame();
+      }
+      showRoomLobby();
+    }
+    async function fetchOnlineGame(code) {
+      try {
+        const response = await fetch(dbBase() + "/flip7_games/" + code + ".json");
+        if (response.ok) {
+          const remote = await response.json();
+          if (remote) game = remote;
+        }
+      } catch (error) {}
+      try {
+        const local = localStorage.getItem(LOCAL_GAME_PREFIX + code);
+        if (local && (!game || !game.roomCode)) game = JSON.parse(local);
+      } catch (error) {}
+    }
+    async function saveOnlineGame() {
+      if (!activeRoom) return;
+      game.revision = (Number(game.revision) || 0) + 1;
+      game.updated = Date.now();
+      try { localStorage.setItem(LOCAL_GAME_PREFIX + activeRoom, JSON.stringify(game)); } catch (error) {}
+      await fetch(dbBase() + "/flip7_games/" + activeRoom + ".json", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(game)
+      }).catch(error => console.error("Game sync failed", error));
+    }
+    function startPolling() {
+      clearInterval(pollTimer);
+      if (!activeRoom) return;
+      pollTimer = setInterval(async () => {
+        const before = game.revision;
+        await fetchOnlineGame(activeRoom);
+        if (before !== game.revision) renderAll();
+      }, 1200);
+    }
+    function showRoomLobby() {
+      document.getElementById("modePanel").classList.add("hidden");
+      document.getElementById("roomPanel").classList.remove("hidden");
+      document.getElementById("gameArea").classList.add("hidden");
+      renderLobby();
+      startPolling();
+    }
+    function renderLobby() {
+      if (selectedMode !== "online" || !activeRoom) return;
+      const roomPanel = document.getElementById("lobbyView");
+      const shareUrl = location.origin + location.pathname + "?room=" + encodeURIComponent(activeRoom);
+      roomPanel.innerHTML = `
+        <div class="game-head">
+          <strong>Online room</strong>
+          <button class="secondary" id="toggleInviteBtn" type="button" aria-expanded="${inviteOpen}">Room invite</button>
+        </div>
+        <div class="invite-panel hidden" id="roomInvitePanel">
+          <div class="game-head">
+            <strong>Room invite</strong>
+            <button class="secondary" id="closeInviteBtn" type="button">× Close</button>
+          </div>
+          <div class="invite-row">
+            <div id="qrcode" role="img" aria-label="QR code for room invite"></div>
+            <div>
+              <div>Room code</div>
+              <div class="room-code">${escapeHtml(activeRoom)}</div>
+              <button class="secondary" id="copyInviteBtn" type="button">Copy Join Link</button>
+              <div class="share-url">${escapeHtml(shareUrl)}</div>
+            </div>
+          </div>
+        </div>
+        <h3>Players</h3>
+        <div class="status-row">${game.players.map(player => `<span class="badge">${player.id === game.hostId?"👑 ":""}${escapeHtml(player.name)}</span>`).join("")}</div>
+        ${game.hostId === myPlayerId ? `<button class="primary" id="hostStartBtn" type="button" ${game.players.length<1?"disabled":""}>Start Game</button>` : `<div class="badge">Waiting for host to start</div>`}
+        <button class="danger" id="leaveOnlineBtn" type="button" style="margin-left:8px;">Leave</button>`;
+      const invite = document.getElementById("roomInvitePanel");
+      invite.classList.toggle("hidden", !inviteOpen);
+      document.getElementById("toggleInviteBtn").addEventListener("click", () => {
+        inviteOpen = !inviteOpen;
+        invite.classList.toggle("hidden", !inviteOpen);
+      });
+      document.getElementById("closeInviteBtn").addEventListener("click", () => {
+        inviteOpen = false;
+        invite.classList.add("hidden");
+      });
+      document.getElementById("copyInviteBtn").addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(shareUrl); } catch (error) {}
+      });
+      const qr = document.getElementById("qrcode");
+      qr.innerHTML = "";
+      if (typeof QRCode !== "undefined") new QRCode(qr, { text: shareUrl, width: 132, height: 132 });
+      else qr.textContent = "QR unavailable";
+      if (document.getElementById("hostStartBtn")) {
+        document.getElementById("hostStartBtn").addEventListener("click", async () => {
+          if (game.hostId !== myPlayerId) return;
+          game.status = "playing";
+          game.round = 1;
+          game.deck = buildDeck();
+          game.discard = [];
+          game.pendingAction = null;
+          game.players.forEach(player => {
+            player.score = 0;
+            player.roundNumbers = [];
+            player.modifiers = [];
+            player.stayed = false;
+            player.frozen = false;
+            player.bust = false;
+            player.flipSeven = false;
+            player.roundBanked = false;
+          });
+          game.activeIndex = 0;
+          addLog("Round 1 begins.");
+          await saveOnlineGame();
+          renderAll();
+        });
+      }
+      document.getElementById("leaveOnlineBtn").addEventListener("click", () => {
+        clearInterval(pollTimer);
+        activeRoom = null;
+        myPlayerId = "";
+        game = makeEmptyGame();
+        selectedMode = "online";
+        document.getElementById("roomPanel").classList.add("hidden");
+        document.getElementById("modePanel").classList.remove("hidden");
+        renderSetup();
+      });
+    }
+
+    function showVictory() {
+      const ranked = [...game.players].sort((a,b) => b.score-a.score);
+      document.getElementById("winnerList").innerHTML = ranked.map((player,index) =>
+        `<li><span>${index===0?"👑 ":""}${escapeHtml(player.name)}</span><span>${player.score} pts</span></li>`
+      ).join("");
+      document.getElementById("gameModal").classList.add("open");
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) sprayConfetti();
+    }
+    function sprayConfetti() {
+      for (let i=0;i<70;i++) {
+        const piece = document.createElement("span");
+        piece.className = "confetti";
+        piece.style.left = (35 + Math.random()*30) + "vw";
+        piece.style.top = "38vh";
+        piece.style.background = ["#FFD23F","#EF6C4A","#5DADE2","#FFF8E7"][i%4];
+        piece.style.setProperty("--dx", ((Math.random()-.5)*80).toFixed(0)+"vw");
+        piece.style.animationDelay = (Math.random()*0.35)+"s";
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 2300);
+      }
+    }
+
+    document.querySelectorAll(".mode-tab").forEach(button => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".mode-tab").forEach(tab => tab.classList.remove("active"));
+        button.classList.add("active");
+        selectedMode = button.dataset.mode;
+        renderSetup();
+      });
+    });
+    document.getElementById("hitBtn").addEventListener("click", hitCard);
+    document.getElementById("stayBtn").addEventListener("click", stayTurn);
+    document.getElementById("nextRoundBtn").addEventListener("click", nextRound);
+    document.getElementById("closeModalBtn").addEventListener("click", () => document.getElementById("gameModal").classList.remove("open"));
+    document.getElementById("playAgainBtn").addEventListener("click", () => {
+      document.getElementById("gameModal").classList.remove("open");
+      if (selectedMode === "online") {
+        if (isHost()) {
+          game.status="lobby";
+          game.round=1;
+          game.players.forEach(player => { player.score=0; });
+          saveOnlineGame();
+          showRoomLobby();
+        }
+      } else {
+        if (selectedMode === "bots") startBotsGame();
+        else startPassGame();
+      }
+    });
+
+    renderSetup();
+    const roomParam = new URLSearchParams(location.search).get("room");
+    if (roomParam) {
+      document.querySelectorAll(".mode-tab").forEach(tab => tab.classList.toggle("active", tab.dataset.mode==="online"));
+      selectedMode = "online";
+      renderSetup();
+      document.getElementById("onlineCode").value = roomParam.toUpperCase();
+    }
+  </script>
+</body>
+</html>
