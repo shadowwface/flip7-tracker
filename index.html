@@ -879,11 +879,20 @@
             </div>
             <button class="btn-danger" id="leaveRoomBtn" type="button">Leave</button>
           </div>
-          <div class="qr-wrap">
-            <div id="qrcode" role="img" aria-label="QR code for room invite"></div>
-            <div>
-              <button class="btn-secondary" id="copyLinkBtn" type="button">Copy Join Link</button>
-              <div class="share-url" id="shareUrlText"></div>
+          <div class="row" style="margin-top:8px;">
+            <button class="btn-secondary" id="toggleRoomInviteBtn" type="button" aria-expanded="true">Room invite</button>
+          </div>
+          <div id="roomInvitePanel">
+            <div class="row between" style="margin-top:8px;">
+              <strong>Room invite</strong>
+              <button class="btn-secondary" id="closeRoomInviteBtn" type="button" aria-label="Close room invite">× Close</button>
+            </div>
+            <div class="qr-wrap">
+              <div id="qrcode" role="img" aria-label="QR code for room invite"></div>
+              <div>
+                <button class="btn-secondary" id="copyLinkBtn" type="button">Copy Join Link</button>
+                <div class="share-url" id="shareUrlText"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -982,7 +991,7 @@
       }, 0);
     }
 
-    function saveState() {
+    function saveState({ replaceScores = false } = {}) {
       stateRevision += 1;
       if (mode === "solo" || !activeRoom) {
         try {
@@ -999,21 +1008,111 @@
         const room = activeRoom;
         const snapshot = JSON.stringify(state);
         roomSavePromise = roomSavePromise
-          .catch(() => false)
-          .then(() => fetch(`${dbBase()}/rooms/${room}.json`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: snapshot
-          }))
-          .then(response => {
-            if (!response.ok) throw new Error(`Room sync failed (${response.status})`);
-            return true;
-          })
+          .catch(() => {})
+          .then(() => syncRoomSnapshot(room, JSON.parse(snapshot), replaceScores))
           .catch(error => {
             console.error("Room state sync failed:", error);
             return false;
           });
       }
+    }
+
+    async function syncRoomSnapshot(room, localSnapshot, replaceScores = false) {
+      const url = `${dbBase()}/rooms/${room}.json`;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const response = await fetch(url, { headers: { "X-Firebase-ETag": "true" } });
+        if (!response.ok) throw new Error(`Room read failed (${response.status})`);
+        const remote = await response.json();
+        const etag = response.headers.get("ETag");
+        const merged = mergeRoomState(localSnapshot, remote, { replaceScores });
+        const write = await fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", "If-Match": etag || "null_etag" },
+          body: JSON.stringify(merged)
+        });
+        if (write.ok) return true;
+        if (write.status !== 412) throw new Error(`Room sync failed (${write.status})`);
+      }
+      throw new Error("Room sync conflicted repeatedly; please retry.");
+    }
+
+    function mergeRoomState(localSnapshot, remote, { replaceScores = false, scoreUpdate = null } = {}) {
+      const remoteState = remote && Array.isArray(remote.players) ? remote : null;
+      const rounds = Math.max(
+        1,
+        Number(localSnapshot.rounds) || 1,
+        Number(remoteState?.rounds) || 1,
+        scoreUpdate ? scoreUpdate.roundIndex + 1 : 1
+      );
+      const remotePlayers = new Map((remoteState?.players || []).map(player => [player.id, player]));
+      const localPlayers = new Map(localSnapshot.players.map(player => [player.id, player]));
+      const sourcePlayers = scoreUpdate && remoteState ? remoteState.players : localSnapshot.players;
+      const players = sourcePlayers.map(sourcePlayer => {
+        const localPlayer = localPlayers.get(sourcePlayer.id) || sourcePlayer;
+        const remotePlayer = remotePlayers.get(sourcePlayer.id);
+        const scores = Array.from({ length: rounds }, (_, roundIndex) => {
+          if (scoreUpdate?.playerId === sourcePlayer.id && scoreUpdate.roundIndex === roundIndex) {
+            return scoreUpdate.value;
+          }
+          if (replaceScores) return localPlayer.scores?.[roundIndex] ?? "";
+          const remoteScore = remotePlayer?.scores?.[roundIndex];
+          return remoteScore !== "" && remoteScore != null
+            ? remoteScore
+            : localPlayer.scores?.[roundIndex] ?? "";
+        });
+        return { ...(scoreUpdate && remotePlayer ? remotePlayer : localPlayer), scores };
+      });
+      if (scoreUpdate && remoteState) return { ...remoteState, rounds, players };
+      return { ...remoteState, ...localSnapshot, rounds, players };
+    }
+
+    function savePlayerScore(playerId, roundIndex, value) {
+      stateRevision += 1;
+      const roundCount = Math.max(state.rounds, roundIndex + 1);
+      state.rounds = roundCount;
+      const player = state.players.find(candidate => candidate.id === playerId);
+      if (!player) return Promise.resolve(false);
+      ensurePlayerScoreSlots(player);
+      player.scores[roundIndex] = value;
+      try {
+        if (mode === "multi" && activeRoom) {
+          localStorage.setItem(LOCAL_ROOM_PREFIX + activeRoom, JSON.stringify(state));
+        } else {
+          localStorage.setItem(SOLO_KEY, JSON.stringify(state));
+        }
+      } catch (error) {}
+      if (mode !== "multi" || !activeRoom || !hasFirebase()) return Promise.resolve(true);
+
+      const room = activeRoom;
+      const localSnapshot = JSON.parse(JSON.stringify(state));
+      const scoreUpdate = { playerId, roundIndex, value };
+      roomSavePromise = roomSavePromise
+        .catch(() => {})
+        .then(() => syncPlayerScore(room, localSnapshot, scoreUpdate))
+        .catch(error => {
+          console.error("Player score sync failed:", error);
+          return false;
+        });
+      return roomSavePromise;
+    }
+
+    async function syncPlayerScore(room, localSnapshot, scoreUpdate) {
+      const url = `${dbBase()}/rooms/${room}.json`;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const response = await fetch(url, { headers: { "X-Firebase-ETag": "true" } });
+        if (!response.ok) throw new Error(`Room read failed (${response.status})`);
+        const remote = await response.json();
+        const etag = response.headers.get("ETag");
+        const merged = mergeRoomState(localSnapshot, remote, { scoreUpdate });
+        const write = await fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", "If-Match": etag || "null_etag" },
+          body: JSON.stringify(merged)
+        });
+        if (write.ok) return true;
+        if (write.status !== 412) throw new Error(`Player score sync failed (${write.status})`);
+      }
+      throw new Error("Player score sync conflicted repeatedly; please retry.");
     }
 
     function saveMyPlayerId(playerId, roomCode = activeRoom) {
@@ -1090,6 +1189,7 @@
 
     function applyRoomState(remote) {
       const previousCurrentRound = Number(state.currentRound) || 0;
+      const previousRounds = Number(state.rounds) || 1;
       ensurePlayerIds();
       const priorPlayersById = new Map(state.players.map(player => [player.id, player]));
       const priorPlayersByName = new Map(state.players.map(player => [
@@ -1097,12 +1197,23 @@
       ]));
       state = remote;
       ensurePlayerIds();
+      state.rounds = Math.max(
+        previousRounds,
+        Number(state.rounds) || 1,
+        ...state.players.map(player => Math.max(
+          player.scores.length,
+          priorPlayersById.get(player.id)?.scores.length || 0
+        ))
+      );
       state.players.forEach(player => {
-        if (!player.scores.length) {
-          const previous = priorPlayersById.get(player.id) ||
-            priorPlayersByName.get(String(player.name || "").toLowerCase());
-          if (previous?.scores.length) player.scores = previous.scores.slice();
-        }
+        const previous = priorPlayersById.get(player.id) ||
+          priorPlayersByName.get(String(player.name || "").toLowerCase());
+        player.scores = Array.from({ length: state.rounds }, (_, index) => {
+          const remoteScore = player.scores[index];
+          return remoteScore !== "" && remoteScore != null
+            ? remoteScore
+            : previous?.scores[index] ?? "";
+        });
         ensurePlayerScoreSlots(player);
       });
       ensureCurrentRound();
@@ -1112,7 +1223,6 @@
       if (state.currentRound > previousCurrentRound) {
         checkRoundWin(previousCurrentRound);
       }
-      if (isRoomHost()) advanceCompletedRoundIfReady();
     }
 
     function stopPolling() {
@@ -1143,7 +1253,11 @@
     }
 
     function ensureCurrentRound() {
-      const rounds = Math.max(1, Number(state.rounds) || 1);
+      const rounds = Math.max(
+        1,
+        Number(state.rounds) || 1,
+        ...(state.players || []).map(player => player.scores?.length || 0)
+      );
       state.rounds = rounds;
       const activeRound = Number.isInteger(Number(state.currentRound)) ? Number(state.currentRound) : 0;
       state.currentRound = Math.max(0, Math.min(activeRound, rounds - 1));
@@ -1160,7 +1274,9 @@
     }
 
     function ensurePlayerScoreSlots(player) {
-      player.scores = Array.from({ length: state.rounds }, (_, index) => player.scores[index] ?? "");
+      const rounds = Math.max(state.rounds, player.scores?.length || 0);
+      player.scores = Array.from({ length: rounds }, (_, index) => player.scores[index] ?? "");
+      state.rounds = Math.max(state.rounds, rounds);
     }
 
     function sanitizeAllPlayerScores() {
@@ -1180,9 +1296,14 @@
       if (!player || !Number.isInteger(roundIndex) || roundIndex < 0 || roundIndex >= state.rounds) return;
       if (mode === "multi" && !isRoomHost() && player.id !== getMyPlayerId()) return;
       ensurePlayerScoreSlots(player);
-      player.scores[roundIndex] = sanitizeScore(rawValue);
-      sanitizeAllPlayerScores();
-      saveState();
+      if (roundIndex >= state.rounds) {
+        state.rounds = roundIndex + 1;
+        state.players.forEach(ensurePlayerScoreSlots);
+      }
+      const score = sanitizeScore(rawValue);
+      player.scores[roundIndex] = score;
+      savePlayerScore(playerId, roundIndex, score);
+      setRoomInviteOpen(false);
       updateTotalsOnly();
     }
 
@@ -1227,12 +1348,11 @@
       const maxScore = Math.max(...totals, 0);
       const hasScores = maxScore > 0;
       const canModerate = isRoomHost();
-      const canChangeRounds = mode !== "multi" || canModerate;
       let html = `<table><thead><tr><th>Player</th>`;
 
       for (let round = 0; round < state.rounds; round++) {
         const activeRound = round === state.currentRound;
-        html += `<th class="${activeRound ? "active-round" : ""}"${activeRound ? ' aria-current="true" title="Active round"' : ""}>R${round + 1}${state.rounds > 1 && canChangeRounds ? ` <button class="icon-btn" type="button" title="Remove round" onclick="removeRound(${round})">×</button>` : ""}</th>`;
+        html += `<th class="${activeRound ? "active-round" : ""}"${activeRound ? ' aria-current="true" title="Active round"' : ""}>R${round + 1}</th>`;
       }
 
       html += `<th>Total</th></tr></thead><tbody>`;
@@ -1321,25 +1441,14 @@
     function addRound() {
       if (mode === "multi" && !isRoomHost()) return;
       state.rounds += 1;
-      state.players.forEach(player => player.scores.push(""));
-      saveState();
-      renderTable();
-      updateCalcSelectors();
-    }
-
-    function removeRound(roundIndex) {
-      if (mode === "multi" && !isRoomHost()) return;
-      if (state.rounds <= 1) return;
-      state.rounds -= 1;
-      state.players.forEach(player => player.scores.splice(roundIndex, 1));
-      if (roundIndex < state.currentRound) state.currentRound -= 1;
-      ensureCurrentRound();
+      state.players.forEach(ensurePlayerScoreSlots);
       saveState();
       renderTable();
       updateCalcSelectors();
     }
 
     function resetScores({ skipConfirmation = false } = {}) {
+      if (mode === "multi" && !isRoomHost()) return;
       if (!skipConfirmation && !window.confirm("Clear all round scores? Player names will stay.")) return;
       state.players.forEach(player => {
         player.scores = Array(state.rounds).fill("");
@@ -1347,7 +1456,7 @@
       state.currentRound = 0;
       winLeaderboardShown = false;
       closeLeaderboard();
-      saveState();
+      saveState({ replaceScores: true });
       renderTable();
       updateCalcSelectors();
       document.getElementById("calcRoundSelect").value = "0";
@@ -1387,6 +1496,7 @@
       document.getElementById("lobbyActiveView").classList.remove("hidden");
       document.getElementById("activeRoomCode").textContent = code;
       document.getElementById("activeUsername").textContent = username;
+      setRoomInviteOpen(true);
 
       const shareUrl = `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}`;
       document.getElementById("shareUrlText").textContent = shareUrl;
@@ -1401,6 +1511,13 @@
         qrElement.style.display = "block";
       }
       startPolling();
+    }
+
+    function setRoomInviteOpen(isOpen) {
+      const panel = document.getElementById("roomInvitePanel");
+      const toggle = document.getElementById("toggleRoomInviteBtn");
+      panel.classList.toggle("hidden", !isOpen);
+      toggle.setAttribute("aria-expanded", String(isOpen));
     }
 
     function initCardPicker() {
@@ -1486,28 +1603,44 @@
       const nonHostMultiplayer = mode === "multi" && !isRoomHost();
       playerSelect.disabled = nonHostMultiplayer;
       const myPlayerId = nonHostMultiplayer ? getMyPlayerId() : "";
+      const ownPlayer = nonHostMultiplayer
+        ? state.players.find(player => player.id === myPlayerId)
+        : null;
       if (nonHostMultiplayer && myPlayerId && state.players.some(player => player.id === myPlayerId)) {
         playerSelect.value = myPlayerId;
       } else if (previousPlayerId && state.players.some(player => player.id === previousPlayerId)) {
         playerSelect.value = previousPlayerId;
       }
 
-      roundSelect.innerHTML = Array.from({ length: state.rounds }, (_, round) =>
-        `<option value="${round}">Round ${round + 1}</option>`
-      ).join("");
-      roundSelect.disabled = nonHostMultiplayer;
-      roundSelect.hidden = nonHostMultiplayer;
+      const canAddPersonalRound = nonHostMultiplayer &&
+        ownPlayer?.scores?.every(score => score !== "" && score !== null && score !== undefined);
+      const availableRounds = nonHostMultiplayer && ownPlayer
+        ? ownPlayer.scores.flatMap((score, round) =>
+            score === "" || score == null ? [round] : []
+          )
+        : Array.from({ length: state.rounds }, (_, round) => round);
+      if (canAddPersonalRound) availableRounds.push(state.rounds);
+      roundSelect.innerHTML = availableRounds
+        .map(round => `<option value="${round}">Round ${round + 1}</option>`)
+        .join("");
+      roundSelect.disabled = false;
+      roundSelect.hidden = false;
       document.getElementById("addRoundBtn").hidden = nonHostMultiplayer;
-      roundSelect.value = nonHostMultiplayer
-        ? String(state.currentRound)
-        : Number.isInteger(previousRound) && previousRound >= 0 && previousRound < state.rounds
+      document.getElementById("resetGameBtn").hidden = nonHostMultiplayer;
+      const personalNextRound = ownPlayer
+        ? ownPlayer.scores.findIndex(score => score === "" || score === null || score === undefined)
+        : -1;
+      const preferredRound = nonHostMultiplayer
+        ? personalNextRound < 0 ? state.rounds : personalNextRound
+        : state.currentRound;
+      roundSelect.value = Number.isInteger(previousRound) &&
+        availableRounds.includes(previousRound)
           ? String(previousRound)
-          : String(state.currentRound);
+          : String(preferredRound);
     }
 
     document.getElementById("calcRoundSelect").addEventListener("change", event => {
       if (mode === "multi" && !isRoomHost()) {
-        updateCalcSelectors();
         return;
       }
       const round = Number.parseInt(event.target.value, 10);
@@ -1543,9 +1676,11 @@
       document.getElementById("winMessage").classList.add("hidden");
       document.getElementById("winActions").classList.add("hidden");
       document.getElementById("confettiLayer").replaceChildren();
+      setRoomInviteOpen(false);
     }
 
     function openLeaderboard() {
+      setRoomInviteOpen(false);
       renderLeaderboard();
       document.getElementById("leaderboardTitle").textContent = "🏆 Leaderboard";
       document.getElementById("leaderboardCard").classList.remove("win-modal");
@@ -1555,6 +1690,7 @@
     }
 
     function showWinLeaderboard() {
+      setRoomInviteOpen(false);
       renderLeaderboard();
       document.getElementById("leaderboardTitle").textContent = "🏆 Round Complete!";
       document.getElementById("leaderboardCard").classList.add("win-modal");
@@ -1627,7 +1763,10 @@
     }
 
     function handleRoundScoreCommit(roundIndex) {
-      if (roundIndex === state.currentRound) advanceCompletedRoundIfReady();
+      checkRoundWin(roundIndex);
+      if (mode !== "multi" && roundIndex === state.currentRound) {
+        advanceCompletedRoundIfReady();
+      }
     }
 
     document.getElementById("modeSoloBtn").addEventListener("click", () => setMode("solo"));
@@ -1650,34 +1789,64 @@
     });
 
     document.getElementById("toggleCalcBtn").addEventListener("click", () => {
+      setRoomInviteOpen(false);
       document.getElementById("cardCalcPanel").classList.toggle("hidden");
       updateCalcSelectors();
     });
-    document.getElementById("closeCalcBtn").addEventListener("click", () => document.getElementById("cardCalcPanel").classList.add("hidden"));
+    document.getElementById("closeCalcBtn").addEventListener("click", () => {
+      document.getElementById("cardCalcPanel").classList.add("hidden");
+      setRoomInviteOpen(false);
+      clearCards();
+    });
     document.getElementById("clearCardsBtn").addEventListener("click", clearCards);
-    document.getElementById("applyCardScoreBtn").addEventListener("click", () => {
+    document.getElementById("applyCardScoreBtn").addEventListener("click", async () => {
       ensurePlayerIds();
       const playerId = mode === "multi" && !isRoomHost()
         ? getMyPlayerId()
         : document.getElementById("calcPlayerSelect").value;
       const roundSelect = document.getElementById("calcRoundSelect");
       let roundIndex = Number.parseInt(roundSelect.value, 10);
-      if (!Number.isInteger(roundIndex) || roundIndex < 0 || roundIndex >= state.rounds) {
+      if (!Number.isInteger(roundIndex) || roundIndex < 0) {
         roundIndex = state.currentRound;
         roundSelect.value = String(state.currentRound);
       }
       const player = state.players.find(candidate => candidate.id === playerId);
-      if (!player || !Number.isInteger(roundIndex) || roundIndex >= state.rounds) {
+      if (!player) {
         console.warn("Could not log card score: player or round is unavailable.");
         return;
       }
+      if (roundIndex >= state.rounds) {
+        state.rounds = roundIndex + 1;
+        state.players.forEach(ensurePlayerScoreSlots);
+      }
       ensurePlayerScoreSlots(player);
-      player.scores[roundIndex] = calcCardTotal();
-      sanitizeAllPlayerScores();
-      saveState();
+      const score = sanitizeScore(calcCardTotal());
+      player.scores[roundIndex] = score;
+      const scoreSync = savePlayerScore(playerId, roundIndex, score);
       updateTotalsOnly();
       handleRoundScoreCommit(roundIndex);
       clearCards();
+      document.getElementById("cardCalcPanel").classList.add("hidden");
+      setRoomInviteOpen(false);
+      await scoreSync;
+      renderTable();
+      updateCalcSelectors();
+    });
+
+    document.getElementById("toggleRoomInviteBtn").addEventListener("click", () => {
+      const panel = document.getElementById("roomInvitePanel");
+      setRoomInviteOpen(panel.classList.contains("hidden"));
+    });
+    document.getElementById("closeRoomInviteBtn").addEventListener("click", () => setRoomInviteOpen(false));
+    document.addEventListener("click", event => {
+      const invitePanel = document.getElementById("roomInvitePanel");
+      if (
+        !invitePanel.classList.contains("hidden") &&
+        !invitePanel.contains(event.target) &&
+        event.target.id !== "toggleRoomInviteBtn"
+      ) {
+        setRoomInviteOpen(false);
+      }
     });
 
     document.getElementById("createRoomBtn").addEventListener("click", () => {
