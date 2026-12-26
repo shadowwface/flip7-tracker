@@ -462,6 +462,10 @@
       box-shadow: 0 0 0 2px rgba(209, 154, 170, 0.35), 0 7px 14px rgba(0, 0, 0, 0.28);
     }
 
+    .flip-card:disabled {
+      cursor: default;
+    }
+
     .flip-card.flip7-card.selected {
       background: linear-gradient(145deg, #635022, #3f3314);
       border-color: var(--gold);
@@ -904,6 +908,7 @@
     const defaultState = () => ({
       target: 200,
       rounds: 3,
+      currentRound: 0,
       players: [
         { id: "p1", name: "Player 1", scores: ["", "", ""] },
         { id: "p2", name: "Player 2", scores: ["", "", ""] },
@@ -925,7 +930,6 @@
     const selectedNumbers = new Set();
     const selectedFlatBonuses = new Set();
     let x2Active = false;
-    let manualFlip7 = false;
 
     function loadSolo() {
       try {
@@ -1064,6 +1068,7 @@
         if (!saveSucceeded || revision !== stateRevision) return;
         const remote = await fetchRoom(activeRoom);
         if (remote && revision === stateRevision) {
+          const previousCurrentRound = Number(state.currentRound) || 0;
           ensurePlayerIds();
           const currentPlayers = state.players;
           const priorPlayersById = new Map(currentPlayers.map(player => [player.id, player]));
@@ -1081,7 +1086,10 @@
           getMyPlayerId();
           renderTable();
           updateCalcSelectors();
-          checkCompletedRoundWin();
+          if (state.currentRound > previousCurrentRound) {
+            checkRoundWin(previousCurrentRound);
+          }
+          advanceCompletedRoundIfReady();
         }
       }, 2500);
     }
@@ -1110,6 +1118,14 @@
         }
         if (!Array.isArray(player.scores)) player.scores = [];
       });
+      ensureCurrentRound();
+    }
+
+    function ensureCurrentRound() {
+      const rounds = Math.max(1, Number(state.rounds) || 1);
+      state.rounds = rounds;
+      const activeRound = Number.isInteger(Number(state.currentRound)) ? Number(state.currentRound) : 0;
+      state.currentRound = Math.max(0, Math.min(activeRound, rounds - 1));
     }
 
     function sanitizeScore(value) {
@@ -1189,10 +1205,12 @@
       const totals = state.players.map(getTotal);
       const maxScore = Math.max(...totals, 0);
       const hasScores = maxScore > 0;
+      const canModerate = isRoomHost();
+      const canChangeRounds = mode !== "multi" || canModerate;
       let html = `<table><thead><tr><th>Player</th>`;
 
       for (let round = 0; round < state.rounds; round++) {
-        html += `<th>R${round + 1}${state.rounds > 1 ? ` <button class="icon-btn" type="button" title="Remove round" onclick="removeRound(${round})">×</button>` : ""}</th>`;
+        html += `<th>R${round + 1}${state.rounds > 1 && canChangeRounds ? ` <button class="icon-btn" type="button" title="Remove round" onclick="removeRound(${round})">×</button>` : ""}</th>`;
       }
 
       html += `<th>Total</th></tr></thead><tbody>`;
@@ -1201,7 +1219,6 @@
         const total = totals[playerIndex];
         const isLeader = hasScores && total === maxScore;
         const percent = Math.min(100, Math.max(0, (total / Math.max(1, state.target)) * 100));
-        const canModerate = isRoomHost();
         const canEditName = mode === "solo" || canModerate;
         const canEditScore = mode !== "multi" || canModerate || player.id === getMyPlayerId();
         html += `<tr class="${isLeader ? "leader-row" : ""}" data-player-id="${escapeHtml(player.id)}"><td><div class="player-cell">
@@ -1216,7 +1233,7 @@
 
         for (let round = 0; round < state.rounds; round++) {
           const value = player.scores?.[round] ?? "";
-          html += `<td><input class="round-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="${escapeHtml(String(value))}" aria-label="Round ${round + 1} score for ${escapeHtml(player.name)}" ${!canEditScore ? "readonly" : ""} oninput="this.value = sanitizeScore(this.value); updateScore(this.closest('tr').dataset.playerId, ${round}, this.value)" onblur="checkRoundWin(${round})" /></td>`;
+          html += `<td><input class="round-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="${escapeHtml(String(value))}" aria-label="Round ${round + 1} score for ${escapeHtml(player.name)}" ${!canEditScore ? "readonly" : ""} oninput="this.value = sanitizeScore(this.value); updateScore(this.closest('tr').dataset.playerId, ${round}, this.value)" onblur="handleRoundScoreCommit(${round})" /></td>`;
         }
 
         html += `<td class="total-cell"><div id="total-${playerIndex}">${total}</div><div class="progress-bar"><div class="progress-fill ${total >= state.target ? "winner" : ""}" id="bar-${playerIndex}" style="width:${percent}%"></div></div></td></tr>`;
@@ -1280,6 +1297,7 @@
     }
 
     function addRound() {
+      if (mode === "multi" && !isRoomHost()) return;
       state.rounds += 1;
       state.players.forEach(player => player.scores.push(""));
       saveState();
@@ -1288,9 +1306,12 @@
     }
 
     function removeRound(roundIndex) {
+      if (mode === "multi" && !isRoomHost()) return;
       if (state.rounds <= 1) return;
       state.rounds -= 1;
       state.players.forEach(player => player.scores.splice(roundIndex, 1));
+      if (roundIndex < state.currentRound) state.currentRound -= 1;
+      ensureCurrentRound();
       saveState();
       renderTable();
       updateCalcSelectors();
@@ -1301,10 +1322,13 @@
       state.players.forEach(player => {
         player.scores = Array(state.rounds).fill("");
       });
+      state.currentRound = 0;
       winLeaderboardShown = false;
       closeLeaderboard();
       saveState();
       renderTable();
+      updateCalcSelectors();
+      document.getElementById("calcRoundSelect").value = "0";
     }
 
     function setMode(newMode) {
@@ -1317,9 +1341,9 @@
         stopPolling();
         activeRoom = null;
         state = loadSolo();
-        renderTable();
-        updateCalcSelectors();
       }
+      renderTable();
+      updateCalcSelectors();
       updateSyncBadge();
     }
 
@@ -1367,7 +1391,7 @@
           `<button type="button" class="flip-card modifier" data-bonus="${bonus}" onclick="toggleBonusCard(${bonus}, this)"><span>+${bonus}</span><span class="card-sub">Bonus</span></button>`
         ).join("") +
         `<button type="button" class="flip-card modifier" id="x2CardBtn" onclick="toggleX2Card(this)"><span>×2</span><span class="card-sub">Double</span></button>` +
-        `<button type="button" class="flip-card flip7-card" id="flip7CardBtn" onclick="toggleFlip7Card()"><span>+15</span><span class="card-sub">Flip 7</span></button>`;
+        `<button type="button" class="flip-card flip7-card" id="flip7CardBtn" disabled aria-label="Automatic Flip 7 bonus, applied at exactly seven number cards" title="Automatically applied at exactly seven number cards"><span>+15</span><span class="card-sub">Flip 7</span></button>`;
     }
 
     function toggleNumberCard(number, element) {
@@ -1398,25 +1422,20 @@
       renderCardState();
     }
 
-    function toggleFlip7Card() {
-      manualFlip7 = !manualFlip7;
-      renderCardState();
-    }
-
     function calcCardTotal() {
       let numberTotal = 0;
       selectedNumbers.forEach(number => { numberTotal += number; });
       let bonusTotal = 0;
       selectedFlatBonuses.forEach(bonus => { bonusTotal += bonus; });
-      const hasFlip7 = manualFlip7 || selectedNumbers.size >= 7;
+      const hasFlip7 = selectedNumbers.size === 7;
       return numberTotal * (x2Active ? 2 : 1) + bonusTotal + (hasFlip7 ? 15 : 0);
     }
 
     function renderCardState() {
-      const hasFlip7 = manualFlip7 || selectedNumbers.size >= 7;
+      const hasFlip7 = selectedNumbers.size === 7;
       document.getElementById("flip7CardBtn").classList.toggle("selected", hasFlip7);
       document.getElementById("cardCountNote").textContent =
-        `${selectedNumbers.size} number card${selectedNumbers.size === 1 ? "" : "s"} selected${hasFlip7 ? " • Flip 7 active!" : ""}`;
+        `${selectedNumbers.size} number card${selectedNumbers.size === 1 ? "" : "s"} selected${hasFlip7 ? " • Flip 7 (+15) active!" : ""}`;
       document.getElementById("calcTotalDisplay").textContent = calcCardTotal();
     }
 
@@ -1424,7 +1443,6 @@
       selectedNumbers.clear();
       selectedFlatBonuses.clear();
       x2Active = false;
-      manualFlip7 = false;
       document.querySelectorAll(".flip-card.selected").forEach(button => button.classList.remove("selected"));
       renderCardState();
     }
@@ -1436,6 +1454,7 @@
       if (!playerSelect || !roundSelect) return;
 
       const previousPlayerId = playerSelect.value;
+      const previousRound = Number.parseInt(roundSelect.value, 10);
       playerSelect.innerHTML = state.players
         .map(player => `<option value="${escapeHtml(player.id)}">${escapeHtml(player.name)}</option>`)
         .join("");
@@ -1451,10 +1470,14 @@
       roundSelect.innerHTML = Array.from({ length: state.rounds }, (_, round) =>
         `<option value="${round}">Round ${round + 1}</option>`
       ).join("");
-      const previousRound = Number.parseInt(roundSelect.value, 10);
-      roundSelect.value = Number.isInteger(previousRound) && previousRound >= 0 && previousRound < state.rounds
-        ? String(previousRound)
-        : "0";
+      roundSelect.disabled = nonHostMultiplayer;
+      roundSelect.hidden = nonHostMultiplayer;
+      document.getElementById("addRoundBtn").hidden = nonHostMultiplayer;
+      roundSelect.value = nonHostMultiplayer
+        ? String(state.currentRound)
+        : Number.isInteger(previousRound) && previousRound >= 0 && previousRound < state.rounds
+          ? String(previousRound)
+          : String(state.currentRound);
     }
 
     function renderLeaderboard() {
@@ -1528,27 +1551,40 @@
     function checkRoundWin(roundIndex) {
       if (winLeaderboardShown || !Number.isInteger(roundIndex) || !state.players.length) return;
       const roundLocked = state.players.every(player =>
-        player.scores?.[roundIndex] !== undefined &&
-        player.scores[roundIndex] !== null &&
-        String(player.scores[roundIndex]).trim() !== ""
+        /^\d+$/.test(String(player.scores?.[roundIndex] ?? "").trim())
       );
       if (!roundLocked) return;
 
-      const configuredTarget = Number(state.target);
-      const winningTarget = Number.isFinite(configuredTarget) && configuredTarget >= 200
-        ? configuredTarget
-        : 200;
+      const winningTarget = Number(state.target) || 200;
       if (!state.players.some(player => getTotal(player) >= winningTarget)) return;
 
       winLeaderboardShown = true;
       showWinLeaderboard();
     }
 
-    function checkCompletedRoundWin() {
-      for (let roundIndex = 0; roundIndex < state.rounds; roundIndex++) {
-        checkRoundWin(roundIndex);
-        if (winLeaderboardShown) return;
+    function advanceCompletedRoundIfReady() {
+      const roundIndex = state.currentRound;
+      const complete = state.players.length > 0 && state.players.every(player =>
+        /^\d+$/.test(String(player.scores?.[roundIndex] ?? "").trim())
+      );
+      if (!complete) return false;
+
+      checkRoundWin(roundIndex);
+      const nextRound = roundIndex + 1;
+      if (nextRound >= state.rounds) {
+        state.rounds = nextRound + 1;
+        state.players.forEach(player => ensurePlayerScoreSlots(player));
       }
+      state.currentRound = nextRound;
+      saveState();
+      renderTable();
+      updateCalcSelectors();
+      document.getElementById("calcRoundSelect").value = String(nextRound);
+      return true;
+    }
+
+    function handleRoundScoreCommit(roundIndex) {
+      if (roundIndex === state.currentRound) advanceCompletedRoundIfReady();
     }
 
     document.getElementById("modeSoloBtn").addEventListener("click", () => setMode("solo"));
@@ -1584,8 +1620,8 @@
       const roundSelect = document.getElementById("calcRoundSelect");
       let roundIndex = Number.parseInt(roundSelect.value, 10);
       if (!Number.isInteger(roundIndex) || roundIndex < 0 || roundIndex >= state.rounds) {
-        roundIndex = 0;
-        roundSelect.value = "0";
+        roundIndex = state.currentRound;
+        roundSelect.value = String(state.currentRound);
       }
       const player = state.players.find(candidate => candidate.id === playerId);
       if (!player || !Number.isInteger(roundIndex) || roundIndex >= state.rounds) {
@@ -1597,7 +1633,7 @@
       sanitizeAllPlayerScores();
       saveState();
       updateTotalsOnly();
-      checkRoundWin(roundIndex);
+      handleRoundScoreCommit(roundIndex);
       clearCards();
     });
 
@@ -1610,6 +1646,7 @@
       state = {
         target: 200,
         rounds: 3,
+        currentRound: 0,
         hostId: activeUserId,
         players: [{ id: activeUserId, name: username, scores: ["", "", ""] }]
       };
