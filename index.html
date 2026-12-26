@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flip 7 Score Tracker</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --accent: #f59e0b;
+      --danger: #ef4444;
+      --success: #10b981;
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .title-group h1 {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .title-group p {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .target-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+    }
+
+    .target-bar input {
+      width: 64px;
+      padding: 4px 6px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      text-align: center;
+      font-weight: 600;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: background 0.15s, transform 0.05s;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: #f1f5f9;
+    }
+
+    .btn-danger {
+      background: #fef2f2;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+
+    .btn-danger:hover {
+      background: #fee2e2;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 520px;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    th {
+      background: #f1f5f9;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #334155;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    th:first-child, td:first-child {
+      text-align: left;
+      position: sticky;
+      left: 0;
+      background: inherit;
+      z-index: 2;
+      min-width: 180px;
+      box-shadow: 2px 0 5px rgba(0, 0, 0, 0.03);
+    }
+
+    tbody tr {
+      background: var(--surface);
+    }
+
+    tbody tr.leader-row {
+      background: #fffbeb;
+    }
+
+    .player-cell {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .crown {
+      font-size: 1rem;
+      display: inline-block;
+      width: 20px;
+      text-align: center;
+    }
+
+    .name-input {
+      width: 120px;
+      border: 1px solid transparent;
+      background: transparent;
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--text);
+      padding: 4px 6px;
+      border-radius: 6px;
+    }
+
+    .name-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: #fff;
+    }
+
+    .round-input {
+      width: 66px;
+      padding: 6px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      text-align: center;
+      font-size: 0.95rem;
+    }
+
+    .round-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+
+    .total-cell {
+      font-weight: 800;
+      font-size: 1.05rem;
+      min-width: 90px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 5px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      margin-top: 4px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    .progress-fill.winner {
+      background: var(--success);
+    }
+
+    .round-header-inner {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 2px 5px;
+      font-size: 0.8rem;
+      border-radius: 4px;
+    }
+
+    .icon-btn:hover {
+      background: #e2e8f0;
+      color: var(--danger);
+    }
+
+    .empty-state {
+      padding: 28px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 440px;
+      padding: 20px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .modal-header h2 {
+      font-size: 1.2rem;
+      font-weight: 800;
+    }
+
+    .leaderboard-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .leaderboard-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+    }
+
+    .leaderboard-item.top {
+      background: #fffbeb;
+      border-color: #fde68a;
+    }
+
+    .rank {
+      font-weight: 800;
+      width: 28px;
+      color: var(--muted);
+    }
+
+    .lb-name {
+      flex: 1;
+      font-weight: 600;
+    }
+
+    .lb-score {
+      font-weight: 800;
+      font-size: 1.05rem;
+    }
+
+    footer {
+      margin-top: 14px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>Flip 7 Score Tracker</h1>
+        <p>Track round scores and automatic totals for every player</p>
+      </div>
+      <div class="target-bar">
+        <label for="targetScore"><strong>Target:</strong></label>
+        <input type="number" id="targetScore" min="1" value="200">
+        <span>pts</span>
+      </div>
+    </header>
+
+    <div class="controls">
+      <button class="btn-primary" id="addPlayerBtn">+ Add Player</button>
+      <button class="btn-primary" id="addRoundBtn">+ Add Round</button>
+      <button class="btn-secondary" id="leaderboardBtn">🏆 Leaderboard</button>
+      <button class="btn-danger" id="resetGameBtn">Reset Scores</button>
+    </div>
+
+    <div class="card">
+      <div class="table-wrap" id="tableWrap"></div>
+    </div>
+
+    <footer>
+      Scores save automatically in your browser. Click any player name to rename them.
+    </footer>
+  </div>
+
+  <!-- Leaderboard Modal -->
+  <div class="modal-backdrop" id="leaderboardModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>🏆 Leaderboard</h2>
+        <button class="btn-secondary" id="closeModalBtn">Close</button>
+      </div>
+      <ul class="leaderboard-list" id="leaderboardList"></ul>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "flip7_score_tracker_v1";
+
+    const defaultState = {
+      target: 200,
+      rounds: 3,
+      players: [
+        { id: "p1", name: "Player 1", scores: ["", "", ""] },
+        { id: "p2", name: "Player 2", scores: ["", "", ""] },
+        { id: "p3", name: "Player 3", scores: ["", "", ""] }
+      ]
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && Array.isArray(parsed.players) && typeof parsed.rounds === "number") {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn("Could not load saved state:", e);
+      }
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn("Could not save state:", e);
+      }
+    }
+
+    function getTotal(player) {
+      return player.scores.reduce((sum, val) => {
+        const num = parseFloat(val);
+        return sum + (Number.isFinite(num) ? num : 0);
+      }, 0);
+    }
+
+    function render() {
+      const targetInput = document.getElementById("targetScore");
+      targetInput.value = state.target;
+
+      const wrap = document.getElementById("tableWrap");
+
+      if (state.players.length === 0) {
+        wrap.innerHTML = `<div class="empty-state">No players yet. Click <strong>+ Add Player</strong> to start.</div>`;
+        return;
+      }
+
+      const totals = state.players.map(getTotal);
+      const maxScore = Math.max(...totals, 0);
+      const hasScores = maxScore > 0;
+
+      let html = `<table><thead><tr><th>Player</th>`;
+      for (let r = 0; r < state.rounds; r++) {
+        html += `<th>
+          <span class="round-header-inner">
+            R${r + 1}
+            ${state.rounds > 1 ? `<button class="icon-btn" title="Remove Round ${r + 1}" onclick="removeRound(${r})">×</button>` : ""}
+          </span>
+        </th>`;
+      }
+      html += `<th>Total</th></tr></thead><tbody>`;
+
+      state.players.forEach((player, pIdx) => {
+        const total = totals[pIdx];
+        const isLeader = hasScores && total === maxScore;
+        const pct = Math.min(100, Math.max(0, (total / Math.max(1, state.target)) * 100));
+        const reachedTarget = total >= state.target;
+
+        html += `<tr class="${isLeader ? "leader-row" : ""}">`;
+        html += `<td>
+          <div class="player-cell">
+            <span class="crown">${isLeader ? "👑" : ""}</span>
+            <input class="name-input" type="text" value="${escapeHtml(player.name)}"
+              aria-label="Player name"
+              oninput="updateName(${pIdx}, this.value)">
+            <button class="icon-btn" title="Remove ${escapeHtml(player.name)}" onclick="removePlayer(${pIdx})">🗑</button>
+          </div>
+        </td>`;
+
+        for (let r = 0; r < state.rounds; r++) {
+          const val = player.scores[r] !== undefined ? player.scores[r] : "";
+          html += `<td>
+            <input class="round-input" type="number" inputmode="numeric" placeholder="0"
+              value="${escapeHtml(String(val))}"
+              aria-label="${escapeHtml(player.name)} Round ${r + 1}"
+              oninput="updateScore(${pIdx}, ${r}, this.value)">
+          </td>`;
+        }
+
+        html += `<td class="total-cell">
+          <div id="total-${pIdx}">${total}</div>
+          <div class="progress-bar">
+            <div class="progress-fill ${reachedTarget ? "winner" : ""}" id="bar-${pIdx}" style="width: ${pct}%"></div>
+          </div>
+        </td>`;
+        html += `</tr>`;
+      });
+
+      html += `</tbody></table>`;
+      wrap.innerHTML = html;
+    }
+
+    function updateTotalsOnly() {
+      const totals = state.players.map(getTotal);
+      const maxScore = Math.max(...totals, 0);
+      const hasScores = maxScore > 0;
+      const rows = document.querySelectorAll("tbody tr");
+
+      state.players.forEach((player, pIdx) => {
+        const total = totals[pIdx];
+        const isLeader = hasScores && total === maxScore;
+        const pct = Math.min(100, Math.max(0, (total / Math.max(1, state.target)) * 100));
+        const totalEl = document.getElementById(`total-${pIdx}`);
+        const barEl = document.getElementById(`bar-${pIdx}`);
+
+        if (totalEl) totalEl.textContent = total;
+        if (barEl) {
+          barEl.style.width = `${pct}%`;
+          barEl.classList.toggle("winner", total >= state.target);
+        }
+        if (rows[pIdx]) {
+          rows[pIdx].classList.toggle("leader-row", isLeader);
+          const crown = rows[pIdx].querySelector(".crown");
+          if (crown) crown.textContent = isLeader ? "👑" : "";
+        }
+      });
+    }
+
+    function updateName(pIdx, value) {
+      state.players[pIdx].name = value;
+      saveState();
+    }
+
+    function updateScore(pIdx, rIdx, value) {
+      state.players[pIdx].scores[rIdx] = value;
+      saveState();
+      updateTotalsOnly();
+    }
+
+    function addPlayer() {
+      const num = state.players.length + 1;
+      state.players.push({
+        id: "p" + Date.now(),
+        name: `Player ${num}`,
+        scores: Array(state.rounds).fill("")
+      });
+      saveState();
+      render();
+    }
+
+    function removePlayer(pIdx) {
+      state.players.splice(pIdx, 1);
+      saveState();
+      render();
+    }
+
+    function addRound() {
+      state.rounds += 1;
+      state.players.forEach(p => p.scores.push(""));
+      saveState();
+      render();
+    }
+
+    function removeRound(rIdx) {
+      if (state.rounds <= 1) return;
+      state.rounds -= 1;
+      state.players.forEach(p => p.scores.splice(rIdx, 1));
+      saveState();
+      render();
+    }
+
+    function resetScores() {
+      if (!confirm("Clear all round scores? (Player names will stay.)")) return;
+      state.players.forEach(p => {
+        p.scores = Array(state.rounds).fill("");
+      });
+      saveState();
+      render();
+    }
+
+    function openLeaderboard() {
+      const list = document.getElementById("leaderboardList");
+      const ranked = state.players
+        .map(p => ({ name: p.name || "Unnamed", total: getTotal(p) }))
+        .sort((a, b) => b.total - a.total);
+
+      if (ranked.length === 0) {
+        list.innerHTML = `<li class="leaderboard-item">No players added yet.</li>`;
+      } else {
+        list.innerHTML = ranked
+          .map((p, idx) => `
+            <li class="leaderboard-item ${idx === 0 && p.total > 0 ? "top" : ""}">
+              <span class="rank">${idx === 0 && p.total > 0 ? "👑" : "#" + (idx + 1)}</span>
+              <span class="lb-name">${escapeHtml(p.name)}</span>
+              <span class="lb-score">${p.total} pts</span>
+            </li>
+          `)
+          .join("");
+      }
+
+      document.getElementById("leaderboardModal").classList.add("open");
+    }
+
+    function closeLeaderboard() {
+      document.getElementById("leaderboardModal").classList.remove("open");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    document.getElementById("addPlayerBtn").addEventListener("click", addPlayer);
+    document.getElementById("addRoundBtn").addEventListener("click", addRound);
+    document.getElementById("resetGameBtn").addEventListener("click", resetScores);
+    document.getElementById("leaderboardBtn").addEventListener("click", openLeaderboard);
+    document.getElementById("closeModalBtn").addEventListener("click", closeLeaderboard);
+    document.getElementById("leaderboardModal").addEventListener("click", (e) => {
+      if (e.target.id === "leaderboardModal") closeLeaderboard();
+    });
+    document.getElementById("targetScore").addEventListener("input", (e) => {
+      const val = parseInt(e.target.value, 10);
+      state.target = Number.isFinite(val) && val > 0 ? val : 200;
+      saveState();
+      updateTotalsOnly();
+    });
+
+    render();
+  </script>
+</body>
+</html>
