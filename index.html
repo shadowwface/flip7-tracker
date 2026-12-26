@@ -3,39 +3,66 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#111827" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><rect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23182335%22/><text x=%2232%22 y=%2244%22 text-anchor=%22middle%22 font-size=%2236%22 fill=%22%23d19aaa%22>7</text></svg>" />
   <title>Flip 7 Score Tracker</title>
-  <!-- QR Code library -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
-      --bg: #0f172a;          /* Calm muted navy */
-      --surface: #182235;     /* Soft slate-navy card */
-      --surface-2: #22304a;   /* Elevated surface */
-      --border: #31415f;      /* Subtle border */
-      --text: #e2e8f0;        /* Soft off-white */
-      --muted: #94a3b8;       /* Muted slate text */
-      --accent: #c08497;      /* Dusty rose */
-      --accent-hover: #ad7285;
-      --plum: #462b3c;        /* Muted plum highlight */
-      --total-text: #f3e8c8;  /* High-contrast warm gold */
+      --bg: #0f172a;
+      --surface: #182235;
+      --surface-2: #22304a;
+      --border: #31415f;
+      --text: #eef2ff;
+      --muted: #a7b3c7;
+      --accent: #d19aaa;
+      --accent-hover: #dfadc1;
+      --plum: #462b3c;
+      --gold: #f3e8c8;
       --success: #6ee7b7;
       --danger: #f09595;
-      --radius: 12px;
+      --radius: 14px;
     }
 
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
 
     body {
-      background: var(--bg);
-      color: var(--text);
-      padding: 16px;
-      line-height: 1.5;
       min-height: 100vh;
+      background:
+        radial-gradient(circle at top right, rgba(209, 154, 170, 0.08), transparent 28rem),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+      padding: 16px;
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    button,
+    input,
+    select,
+    .card {
+      border-radius: 10px;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 3px solid rgba(209, 154, 170, 0.35);
+      outline-offset: 2px;
     }
 
     .container {
@@ -45,98 +72,82 @@
 
     header {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 16px;
       margin-bottom: 16px;
     }
 
     .title-group h1 {
-      font-size: 1.5rem;
-      font-weight: 800;
-      color: #f8fafc;
+      color: #fff;
+      font-size: clamp(1.35rem, 4vw, 1.75rem);
+      letter-spacing: -0.02em;
     }
 
     .title-group p {
-      font-size: 0.9rem;
       color: var(--muted);
+      font-size: 0.88rem;
     }
 
     .mode-switch {
       display: inline-flex;
+      flex-shrink: 0;
+      gap: 4px;
+      padding: 4px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 4px;
-      gap: 4px;
     }
 
     .mode-btn {
+      padding: 8px 13px;
       background: transparent;
       color: var(--muted);
-      border: none;
+      font-size: 0.84rem;
+      font-weight: 700;
       border-radius: 999px;
-      padding: 7px 14px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
     }
 
     .mode-btn.active {
       background: var(--accent);
-      color: #0f172a;
+      color: #172033;
     }
 
     .card {
+      margin-bottom: 16px;
+      padding: 16px;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-      margin-bottom: 16px;
     }
 
     .card.flush {
-      padding: 0;
       overflow: hidden;
+      padding: 0;
     }
 
     .row {
       display: flex;
+      align-items: center;
       flex-wrap: wrap;
       gap: 10px;
-      align-items: center;
     }
 
     .between {
       justify-content: space-between;
     }
 
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 999px;
-      padding: 5px 12px;
-      font-size: 0.82rem;
-      font-weight: 600;
+    .controls {
+      align-items: end;
     }
 
-    .badge.live {
-      border-color: var(--success);
-      color: var(--success);
-    }
-
-    button {
-      cursor: pointer;
-      border: none;
-      border-radius: 8px;
-      padding: 10px 14px;
-      font-size: 0.9rem;
-      font-weight: 600;
+    .button,
+    .btn-primary,
+    .btn-secondary,
+    .btn-danger {
+      min-height: 40px;
+      padding: 9px 12px;
+      font-size: 0.88rem;
+      font-weight: 750;
       transition: background 0.15s, transform 0.05s;
     }
 
@@ -146,7 +157,7 @@
 
     .btn-primary {
       background: var(--accent);
-      color: #0f172a;
+      color: #172033;
     }
 
     .btn-primary:hover {
@@ -173,37 +184,57 @@
       background: #4b282e;
     }
 
-    input[type="text"],
-    input[type="number"] {
+    input,
+    select {
       background: var(--bg);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 9px 12px;
-      font-size: 0.92rem;
     }
 
-    input:focus {
-      outline: none;
+    input {
+      min-height: 40px;
+      padding: 8px 10px;
+    }
+
+    input:focus,
+    select:focus {
       border-color: var(--accent);
+      outline: none;
     }
 
     .target-bar {
       display: flex;
       align-items: center;
       gap: 8px;
-      font-size: 0.88rem;
       color: var(--muted);
+      font-size: 0.88rem;
     }
 
     .target-bar input {
-      width: 72px;
+      width: 76px;
       text-align: center;
-      padding: 6px 8px;
+      font-weight: 800;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 30px;
+      padding: 4px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.78rem;
       font-weight: 700;
     }
 
-    /* Table */
+    .badge.live {
+      border-color: var(--success);
+      color: var(--success);
+    }
+
     .table-wrap {
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
@@ -211,11 +242,12 @@
 
     table {
       width: 100%;
+      min-width: 600px;
       border-collapse: collapse;
-      min-width: 520px;
     }
 
-    th, td {
+    th,
+    td {
       padding: 10px 12px;
       border-bottom: 1px solid var(--border);
       text-align: center;
@@ -225,27 +257,28 @@
     th {
       background: #131c2e;
       color: #d6a4b5;
-      font-size: 0.8rem;
-      font-weight: 700;
-      text-transform: uppercase;
+      font-size: 0.78rem;
       letter-spacing: 0.04em;
+      text-transform: uppercase;
     }
 
-    th:first-child, td:first-child {
-      text-align: left;
+    th:first-child,
+    td:first-child {
       position: sticky;
       left: 0;
-      background: inherit;
       z-index: 2;
-      min-width: 175px;
-      box-shadow: 2px 0 6px rgba(0, 0, 0, 0.18);
+      min-width: 180px;
+      text-align: left;
+      background: var(--surface);
+      box-shadow: 2px 0 6px rgba(0, 0, 0, 0.16);
     }
 
     tbody tr {
       background: var(--surface);
     }
 
-    tbody tr.leader-row {
+    tbody tr.leader-row,
+    tbody tr.leader-row td:first-child {
       background: var(--plum);
     }
 
@@ -258,16 +291,16 @@
     .crown {
       width: 20px;
       text-align: center;
-      font-size: 0.95rem;
     }
 
     .name-input {
-      width: 120px;
-      border: 1px solid transparent;
+      width: 118px;
+      min-height: 34px;
+      padding: 5px 7px;
       background: transparent;
+      border: 1px solid transparent;
       color: var(--text);
-      font-weight: 600;
-      padding: 4px 6px;
+      font-weight: 700;
     }
 
     .name-input:focus {
@@ -276,30 +309,26 @@
     }
 
     .round-input {
-      width: 66px;
+      width: 70px;
+      min-height: 38px;
       padding: 6px;
       text-align: center;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
     }
 
     .total-cell {
-      font-weight: 800;
-      font-size: 1.08rem;
-      color: var(--total-text);
-      background: rgba(255, 255, 255, 0.04);
       min-width: 96px;
+      background: rgba(255, 255, 255, 0.035);
+      color: var(--gold);
+      font-size: 1.08rem;
+      font-weight: 850;
     }
 
     .progress-bar {
-      width: 100%;
       height: 5px;
+      margin-top: 5px;
+      overflow: hidden;
       background: var(--surface-2);
       border-radius: 999px;
-      margin-top: 4px;
-      overflow: hidden;
     }
 
     .progress-fill {
@@ -314,11 +343,12 @@
     }
 
     .icon-btn {
+      min-width: 30px;
+      min-height: 30px;
+      padding: 2px 6px;
       background: transparent;
       color: var(--muted);
-      padding: 2px 6px;
-      font-size: 0.85rem;
-      border-radius: 4px;
+      border-radius: 6px;
     }
 
     .icon-btn:hover {
@@ -326,38 +356,45 @@
       color: var(--danger);
     }
 
-/* Card Picker (Desktop & Mobile responsive) */
+    .card-picker {
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+    }
+
+    .card-picker h2 {
+      font-size: 1.08rem;
+    }
+
     .card-section-label {
-      font-size: 0.78rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
       margin: 12px 0 6px;
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
     }
 
     .card-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
       gap: 8px;
     }
 
     .flip-card {
       position: relative;
+      height: 88px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      height: 82px;
-      border-radius: 10px;
-      border: 2px solid var(--border);
       background: linear-gradient(145deg, #1d2a42, #141e30);
       color: var(--text);
-      font-weight: 800;
+      border: 2px solid var(--border);
+      border-radius: 10px;
       font-size: 1.35rem;
-      cursor: pointer;
+      font-weight: 850;
       user-select: none;
-      transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+      transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s;
     }
 
     .flip-card:hover {
@@ -367,37 +404,35 @@
 
     .flip-card.modifier {
       background: linear-gradient(145deg, #3a2335, #261724);
-      border-color: #6b435e;
       color: #f4c6d7;
+      border-color: #6b435e;
       font-size: 1.15rem;
     }
 
     .flip-card.flip7-card {
       background: linear-gradient(145deg, #3b3119, #241e0f);
+      color: var(--gold);
       border-color: #8c7032;
-      color: var(--total-text);
-      font-size: 0.95rem;
     }
 
     .flip-card .card-sub {
-      font-size: 0.65rem;
-      font-weight: 600;
-      opacity: 0.75;
       margin-top: 2px;
+      font-size: 0.62rem;
+      opacity: 0.75;
       text-transform: uppercase;
     }
 
     .flip-card.selected {
-      border-color: var(--accent);
-      background: linear-gradient(145deg, #5c334b, #3d2133);
-      box-shadow: 0 0 0 2px rgba(192, 132, 151, 0.35), 0 6px 14px rgba(0, 0, 0, 0.35);
       transform: translateY(-3px);
+      background: linear-gradient(145deg, #5c334b, #3d2133);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(209, 154, 170, 0.35), 0 7px 14px rgba(0, 0, 0, 0.28);
     }
 
     .flip-card.flip7-card.selected {
-      border-color: var(--total-text);
       background: linear-gradient(145deg, #635022, #3f3314);
-      box-shadow: 0 0 0 2px rgba(243, 232, 200, 0.35);
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(243, 232, 200, 0.32);
     }
 
     .flip-card.selected::after {
@@ -405,15 +440,13 @@
       position: absolute;
       top: 4px;
       right: 6px;
-      font-size: 0.72rem;
       color: #fff;
-      font-weight: 900;
+      font-size: 0.72rem;
     }
 
     .calc-footer {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
+      align-items: end;
       justify-content: space-between;
       gap: 12px;
       margin-top: 14px;
@@ -423,104 +456,76 @@
 
     .calc-actions {
       display: flex;
+      align-items: center;
       flex-wrap: wrap;
       gap: 8px;
-      align-items: center;
     }
 
     .calc-actions select {
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 0.92rem;
+      min-height: 40px;
+      padding: 8px 10px;
     }
 
     .calc-total-box {
-      font-size: 1.5rem;
-      font-weight: 800;
-      color: var(--total-text);
+      color: var(--gold);
+      font-size: 1.55rem;
+      font-weight: 850;
     }
 
-    /* Desktop layout (wider than 768px) */
-    @media (min-width: 769px) {
-      .card-grid {
-        grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
-      }
-      .flip-card {
-        height: 92px;
-      }
+    .multi-panel {
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) auto;
+      align-items: center;
+      gap: 16px;
     }
 
-    /* Mobile layout (768px and smaller) */
-    @media (max-width: 768px) {
-      body {
-        padding: 10px;
-      }
-      .card-grid {
-        grid-template-columns: repeat(4, 1fr);
-        gap: 6px;
-      }
-      .flip-card {
-        height: 70px;
-        font-size: 1.15rem;
-      }
-      #cardCalcPanel:not(.hidden) {
-        position: fixed;
-        inset: 0;
-        z-index: 60;
-        margin: 0;
-        border-radius: 0;
-        overflow-y: auto;
-        padding: 16px;
-        background: var(--surface);
-      }
-      .calc-actions {
-        width: 100%;
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .calc-actions select,
-      .calc-actions button {
-        width: 100%;
-        padding: 12px;
-      }
+    .lobby-form {
+      display: grid;
+      grid-template-columns: 1fr minmax(130px, 0.7fr) auto;
+      gap: 8px;
     }
 
-    /* QR Box */
+    .lobby-form input {
+      width: 100%;
+    }
+
+    .room-code-display {
+      color: var(--gold);
+      font-size: 1.55rem;
+      font-weight: 850;
+      letter-spacing: 0.14em;
+    }
+
     .qr-wrap {
       display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
       align-items: center;
+      gap: 12px;
       margin-top: 12px;
     }
 
     #qrcode {
+      display: none;
+      padding: 8px;
       background: #fff;
-      padding: 10px;
-      border-radius: 10px;
-      display: inline-block;
+      border-radius: 8px;
     }
 
-    .room-code-display {
-      font-size: 1.6rem;
-      font-weight: 800;
-      letter-spacing: 0.14em;
-      color: var(--total-text);
+    .share-url {
+      max-width: 360px;
+      overflow-wrap: anywhere;
+      color: var(--muted);
+      font-size: 0.82rem;
     }
 
-    /* Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(8, 12, 22, 0.7);
+      z-index: 80;
       display: none;
       align-items: center;
       justify-content: center;
       padding: 16px;
-      z-index: 50;
+      background: rgba(8, 12, 22, 0.76);
     }
 
     .modal-backdrop.open {
@@ -528,30 +533,32 @@
     }
 
     .modal {
+      width: 100%;
+      max-width: 440px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      padding: 20px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      width: 100%;
-      max-width: 440px;
-      padding: 20px;
     }
 
     .leaderboard-list {
-      list-style: none;
       display: flex;
       flex-direction: column;
       gap: 8px;
       margin-top: 12px;
+      list-style: none;
     }
 
     .leaderboard-item {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
       padding: 10px 12px;
-      border-radius: 8px;
       background: var(--bg);
       border: 1px solid var(--border);
+      border-radius: 8px;
     }
 
     .leaderboard-item.top {
@@ -560,24 +567,132 @@
     }
 
     .lb-score {
-      font-weight: 800;
-      color: var(--total-text);
+      color: var(--gold);
+      font-weight: 850;
     }
 
     .hidden {
       display: none !important;
     }
 
-    .note {
-      font-size: 0.82rem;
+    .note,
+    footer {
       color: var(--muted);
+      font-size: 0.82rem;
     }
 
     footer {
-      text-align: center;
-      font-size: 0.8rem;
-      color: var(--muted);
       margin-top: 18px;
+      text-align: center;
+    }
+
+    @media (max-width: 768px) {
+      body {
+        padding: 10px;
+      }
+
+      header,
+      .controls,
+      .calc-footer {
+        align-items: stretch;
+      }
+
+      header {
+        flex-direction: column;
+      }
+
+      .mode-switch {
+        width: 100%;
+      }
+
+      .mode-btn {
+        flex: 1;
+      }
+
+      .controls > .row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+      }
+
+      .controls > .row button {
+        width: 100%;
+      }
+
+      .target-bar {
+        justify-content: space-between;
+        width: 100%;
+      }
+
+      .card-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      .flip-card {
+        height: 72px;
+        font-size: 1.12rem;
+      }
+
+      .calc-footer {
+        flex-direction: column;
+      }
+
+      .calc-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        width: 100%;
+      }
+
+      .calc-actions button {
+        grid-column: 1 / -1;
+      }
+
+      .calc-actions select,
+      .calc-actions button {
+        width: 100%;
+      }
+
+      #cardCalcPanel:not(.hidden) {
+        position: fixed;
+        inset: 0;
+        z-index: 70;
+        max-height: none;
+        margin: 0;
+        overflow-y: auto;
+        border: 0;
+        border-radius: 0;
+      }
+
+      .multi-panel {
+        grid-template-columns: 1fr;
+      }
+
+      .lobby-form {
+        grid-template-columns: 1fr;
+      }
+
+      .qr-wrap {
+        align-items: flex-start;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .card {
+        padding: 12px;
+      }
+
+      .card-picker {
+        padding: 12px;
+      }
+
+      .card-grid {
+        grid-template-columns: repeat(4, minmax(56px, 1fr));
+      }
+
+      .flip-card {
+        height: 68px;
+      }
     }
   </style>
 </head>
@@ -586,24 +701,23 @@
     <header>
       <div class="title-group">
         <h1>Flip 7 Score Tracker</h1>
-        <p>Solo on one device or Multiplayer Lobby with QR code &amp; card counter</p>
+        <p>Solo scoring or a multiplayer lobby</p>
       </div>
-      <div class="mode-switch">
-        <button class="mode-btn active" id="modeSoloBtn">Solo Mode</button>
-        <button class="mode-btn" id="modeMultiBtn">Multiplayer Lobby</button>
+      <div class="mode-switch" aria-label="Game mode">
+        <button class="mode-btn active" id="modeSoloBtn" type="button">Solo</button>
+        <button class="mode-btn" id="modeMultiBtn" type="button">Multiplayer</button>
       </div>
     </header>
-    
-    <!-- VISUAL CARD PICKER -->
-    <section class="card hidden" id="cardCalcPanel">
-      <div class="row between" style="margin-bottom: 6px;">
-        <h3 style="font-size: 1.05rem;">Select Your Cards</h3>
+
+    <section class="card hidden card-picker" id="cardCalcPanel" aria-label="Card score calculator">
+      <div class="row between">
+        <h2>Select Your Cards</h2>
         <div class="row">
-          <button class="btn-secondary" id="clearCardsBtn">Clear</button>
-          <button class="btn-secondary" id="closeCalcBtn">Close</button>
+          <button class="btn-secondary" id="clearCardsBtn" type="button">Clear</button>
+          <button class="btn-secondary" id="closeCalcBtn" type="button">Close</button>
         </div>
       </div>
-      <p class="note">Tap each card you have in front of you. Picking 7 different number cards automatically adds the <strong>Flip 7 (+15)</strong> bonus.</p>
+      <p class="note">Tap each card in front of you. Seven different number cards automatically add the <strong>Flip 7 (+15)</strong> bonus.</p>
 
       <div class="card-section-label">Number Cards (0–12)</div>
       <div class="card-grid" id="numberCardsGrid"></div>
@@ -619,20 +733,19 @@
         <div class="calc-actions">
           <select id="calcPlayerSelect" aria-label="Select player"></select>
           <select id="calcRoundSelect" aria-label="Select round"></select>
-          <button class="btn-primary" id="applyCardScoreBtn">Log Round Score</button>
+          <button class="btn-primary" id="applyCardScoreBtn" type="button">Log Round Score</button>
         </div>
       </div>
     </section>
 
-    <!-- CONTROLS -->
-    <section class="card">
-      <div class="row between">
+    <section class="card" id="controlsCard">
+      <div class="row between controls">
         <div class="row">
-          <button class="btn-primary" id="addPlayerBtn">+ Add Player</button>
-          <button class="btn-primary" id="addRoundBtn">+ Add Round</button>
-          <button class="btn-secondary" id="toggleCalcBtn">Card Counter</button>
-          <button class="btn-secondary" id="leaderboardBtn">🏆 Leaderboard</button>
-          <button class="btn-danger" id="resetGameBtn">Reset Scores</button>
+          <button class="btn-primary" id="addPlayerBtn" type="button">+ Add Player</button>
+          <button class="btn-primary" id="addRoundBtn" type="button">+ Add Round</button>
+          <button class="btn-secondary" id="toggleCalcBtn" type="button">Card Counter</button>
+          <button class="btn-secondary" id="leaderboardBtn" type="button">🏆 Leaderboard</button>
+          <button class="btn-danger" id="resetGameBtn" type="button">Reset Scores</button>
         </div>
         <div class="target-bar">
           <label for="targetScore"><strong>Target:</strong></label>
@@ -641,124 +754,53 @@
         </div>
       </div>
     </section>
-    // Visual Card Picker
-    const selectedNumbers = new Set();
-    const selectedFlatBonuses = new Set();
-    let x2Active = false;
-    let manualFlip7 = false;
 
-    function initCardKeypad() {
-      const numGrid = document.getElementById("numberCardsGrid");
-      const modGrid = document.getElementById("modifierCardsGrid");
-      if (!numGrid || !modGrid) return;
+    <section class="card hidden" id="multiPanel">
+      <div class="multi-panel">
+        <div id="lobbyJoinView">
+          <div class="lobby-form">
+            <input type="text" id="usernameInput" maxlength="24" placeholder="Your name" aria-label="Your name" />
+            <input type="text" id="joinCodeInput" maxlength="6" placeholder="Room code" aria-label="Room code" />
+            <button class="btn-primary" id="joinRoomBtn" type="button">Join Room</button>
+          </div>
+          <div class="row" style="margin-top:8px;">
+            <button class="btn-secondary" id="createRoomBtn" type="button">Create Room</button>
+            <span class="badge" id="syncStatus">Local fallback</span>
+          </div>
+        </div>
 
-      let numHtml = "";
-      for (let i = 0; i <= 12; i++) {
-        numHtml += `<button type="button" class="flip-card" data-num="${i}" onclick="toggleNumberCard(${i}, this)">
-          <span>${i}</span>
-          <span class="card-sub">Card</span>
-        </button>`;
-      }
-      numGrid.innerHTML = numHtml;
+        <div class="hidden" id="lobbyActiveView">
+          <div class="row between">
+            <div>
+              <div class="note">Room code</div>
+              <div class="room-code-display" id="activeRoomCode"></div>
+              <div class="note">Playing as <strong id="activeUsername"></strong></div>
+            </div>
+            <button class="btn-danger" id="leaveRoomBtn" type="button">Leave</button>
+          </div>
+          <div class="qr-wrap">
+            <div id="qrcode"></div>
+            <div>
+              <button class="btn-secondary" id="copyLinkBtn" type="button">Copy Join Link</button>
+              <div class="share-url" id="shareUrlText"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-      let modHtml = "";
-      [2, 4, 6, 8, 10].forEach(b => {
-        modHtml += `<button type="button" class="flip-card modifier" data-bonus="${b}" onclick="toggleBonusCard(${b}, this)">
-          <span>+${b}</span>
-          <span class="card-sub">Bonus</span>
-        </button>`;
-      });
-      modHtml += `<button type="button" class="flip-card modifier" id="x2CardBtn" onclick="toggleX2Card(this)">
-        <span>×2</span>
-        <span class="card-sub">Double</span>
-      </button>`;
-      modHtml += `<button type="button" class="flip-card flip7-card" id="flip7CardBtn" onclick="toggleFlip7Card()">
-        <span>+15</span>
-        <span class="card-sub">Flip 7</span>
-      </button>`;
-      modGrid.innerHTML = modHtml;
-    }
+    <section class="card flush">
+      <div class="table-wrap" id="tableWrap"></div>
+    </section>
 
-    function toggleNumberCard(n, el) {
-      if (selectedNumbers.has(n)) {
-        selectedNumbers.delete(n);
-        el.classList.remove("selected");
-      } else {
-        selectedNumbers.add(n);
-        el.classList.add("selected");
-      }
-      renderCalcState();
-    }
+    <footer>Track the score. Reach the target. Win Flip 7.</footer>
+  </div>
 
-    function toggleBonusCard(b, el) {
-      if (selectedFlatBonuses.has(b)) {
-        selectedFlatBonuses.delete(b);
-        el.classList.remove("selected");
-      } else {
-        selectedFlatBonuses.add(b);
-        el.classList.add("selected");
-      }
-      renderCalcState();
-    }
-
-    function toggleX2Card(el) {
-      x2Active = !x2Active;
-      el.classList.toggle("selected", x2Active);
-      renderCalcState();
-    }
-
-    function toggleFlip7Card() {
-      manualFlip7 = !manualFlip7;
-      renderCalcState();
-    }
-
-    function calcCardTotal() {
-      let baseSum = 0;
-      selectedNumbers.forEach(n => baseSum += n);
-      let bonusSum = 0;
-      selectedFlatBonuses.forEach(b => bonusSum += b);
-      const hasFlip7 = manualFlip7 || selectedNumbers.size >= 7;
-      return baseSum * (x2Active ? 2 : 1) + bonusSum + (hasFlip7 ? 15 : 0);
-    }
-
-    function renderCalcState() {
-      const hasFlip7 = manualFlip7 || selectedNumbers.size >= 7;
-      const flip7Btn = document.getElementById("flip7CardBtn");
-      if (flip7Btn) flip7Btn.classList.toggle("selected", hasFlip7);
-
-      const noteEl = document.getElementById("cardCountNote");
-      if (noteEl) {
-        noteEl.textContent = `${selectedNumbers.size} number card${selectedNumbers.size === 1 ? "" : "s"} selected${hasFlip7 ? " • Flip 7 active!" : ""}`;
-      }
-      const totalEl = document.getElementById("calcTotalDisplay");
-      if (totalEl) totalEl.textContent = calcCardTotal();
-    }
-
-    function clearCards() {
-      selectedNumbers.clear();
-      selectedFlatBonuses.clear();
-      x2Active = false;
-      manualFlip7 = false;
-      document.querySelectorAll(".flip-card.selected").forEach(btn => btn.classList.remove("selected"));
-      renderCalcState();
-    }
-
-    function updateCalcSelectors() {
-      const pSel = document.getElementById("calcPlayerSelect");
-      const rSel = document.getElementById("calcRoundSelect");
-      if (!pSel || !rSel) return;
-      pSel.innerHTML = state.players.map((p, i) => `<option value="${i}">${escapeHtml(p.name)}</option>`).join("");
-      let rHtml = "";
-      for (let r = 0; r < state.rounds; r++) rHtml += `<option value="${r}">Round ${r + 1}</option>`;
-      rSel.innerHTML = rHtml;
-    }
-
-  <!-- LEADERBOARD MODAL -->
   <div class="modal-backdrop" id="leaderboardModal">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="leaderboardTitle">
       <div class="row between">
-        <h2>🏆 Leaderboard</h2>
-        <button class="btn-secondary" id="closeModalBtn">Close</button>
+        <h2 id="leaderboardTitle">🏆 Leaderboard</h2>
+        <button class="btn-secondary" id="closeModalBtn" type="button">Close</button>
       </div>
       <ul class="leaderboard-list" id="leaderboardList"></ul>
     </div>
@@ -766,8 +808,7 @@
 
   <script>
     const FIREBASE_DB_URL = "https://flip7-8e0b2-default-rtdb.europe-west1.firebasedatabase.app/";
-
-    const SOLO_KEY = "flip7_solo_v2";
+    const SOLO_KEY = "flip7_solo_v3";
     const LOCAL_ROOM_PREFIX = "flip7_room_";
 
     const defaultState = () => ({
@@ -786,36 +827,59 @@
     let pollTimer = null;
     let state = loadSolo();
 
-    let pickedCards = [];
-    let multiplier = 1;
-    let flip7Bonus = false;
-    let flatBonuses = [];
+    const selectedNumbers = new Set();
+    const selectedFlatBonuses = new Set();
+    let x2Active = false;
+    let manualFlip7 = false;
 
     function loadSolo() {
       try {
         const raw = localStorage.getItem(SOLO_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.players)) return parsed;
+          if (parsed && Array.isArray(parsed.players) && Array.isArray(parsed.players[0]?.scores)) {
+            return parsed;
+          }
         }
-      } catch (e) {}
+      } catch (error) {}
       return defaultState();
     }
 
     function hasFirebase() {
-      return typeof FIREBASE_DB_URL === "string" && FIREBASE_DB_URL.trim().startsWith("http");
+      return typeof FIREBASE_DB_URL === "string" && FIREBASE_DB_URL.startsWith("http");
     }
 
     function dbBase() {
-      return FIREBASE_DB_URL.trim().replace(/\/+$/, "");
+      return FIREBASE_DB_URL.replace(/\/+$/, "");
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function getTotal(player) {
+      return (player.scores || []).reduce((sum, value) => {
+        const number = parseFloat(value);
+        return sum + (Number.isFinite(number) ? number : 0);
+      }, 0);
     }
 
     function saveState() {
       if (mode === "solo" || !activeRoom) {
-        try { localStorage.setItem(SOLO_KEY, JSON.stringify(state)); } catch (e) {}
+        try {
+          localStorage.setItem(SOLO_KEY, JSON.stringify(state));
+        } catch (error) {}
         return;
       }
-      try { localStorage.setItem(LOCAL_ROOM_PREFIX + activeRoom, JSON.stringify(state)); } catch (e) {}
+
+      try {
+        localStorage.setItem(LOCAL_ROOM_PREFIX + activeRoom, JSON.stringify(state));
+      } catch (error) {}
+
       if (hasFirebase()) {
         fetch(`${dbBase()}/rooms/${activeRoom}.json`, {
           method: "PUT",
@@ -828,17 +892,18 @@
     async function fetchRoom(code) {
       if (hasFirebase()) {
         try {
-          const res = await fetch(`${dbBase()}/rooms/${code}.json`);
-          if (res.ok) {
-            const data = await res.json();
+          const response = await fetch(`${dbBase()}/rooms/${code}.json`);
+          if (response.ok) {
+            const data = await response.json();
             if (data && Array.isArray(data.players)) return data;
           }
-        } catch (e) {}
+        } catch (error) {}
       }
+
       try {
         const local = localStorage.getItem(LOCAL_ROOM_PREFIX + code);
         if (local) return JSON.parse(local);
-      } catch (e) {}
+      } catch (error) {}
       return null;
     }
 
@@ -864,24 +929,11 @@
 
     function genRoomCode() {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      let out = "";
-      for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
-      return out;
-    }
-
-    function getTotal(player) {
-      return (player.scores || []).reduce((sum, v) => {
-        const n = parseFloat(v);
-        return sum + (Number.isFinite(n) ? n : 0);
-      }, 0);
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+      let code = "";
+      for (let i = 0; i < 6; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
     }
 
     function renderTable() {
@@ -896,35 +948,30 @@
       const totals = state.players.map(getTotal);
       const maxScore = Math.max(...totals, 0);
       const hasScores = maxScore > 0;
-
       let html = `<table><thead><tr><th>Player</th>`;
-      for (let r = 0; r < state.rounds; r++) {
-        html += `<th>R${r + 1} ${state.rounds > 1 ? `<button class="icon-btn" title="Remove round" onclick="removeRound(${r})">×</button>` : ""}</th>`;
+
+      for (let round = 0; round < state.rounds; round++) {
+        html += `<th>R${round + 1}${state.rounds > 1 ? ` <button class="icon-btn" type="button" title="Remove round" onclick="removeRound(${round})">×</button>` : ""}</th>`;
       }
+
       html += `<th>Total</th></tr></thead><tbody>`;
 
-      state.players.forEach((p, pIdx) => {
-        const total = totals[pIdx];
+      state.players.forEach((player, playerIndex) => {
+        const total = totals[playerIndex];
         const isLeader = hasScores && total === maxScore;
-        const pct = Math.min(100, Math.max(0, (total / Math.max(1, state.target)) * 100));
-        html += `<tr class="${isLeader ? "leader-row" : ""}">`;
-        html += `<td>
-          <div class="player-cell">
-            <span class="crown">${isLeader ? "👑" : ""}</span>
-            <input class="name-input" type="text" value="${escapeHtml(p.name)}" oninput="updateName(${pIdx}, this.value)" />
-            <button class="icon-btn" title="Remove player" onclick="removePlayer(${pIdx})">🗑</button>
-          </div>
-        </td>`;
+        const percent = Math.min(100, Math.max(0, (total / Math.max(1, state.target)) * 100));
+        html += `<tr class="${isLeader ? "leader-row" : ""}"><td><div class="player-cell">
+          <span class="crown">${isLeader ? "👑" : ""}</span>
+          <input class="name-input" type="text" value="${escapeHtml(player.name)}" maxlength="24" aria-label="Player name" oninput="updateName(${playerIndex}, this.value)" />
+          <button class="icon-btn" type="button" title="Remove player" onclick="removePlayer(${playerIndex})">🗑</button>
+        </div></td>`;
 
-        for (let r = 0; r < state.rounds; r++) {
-          const val = p.scores && p.scores[r] !== undefined ? p.scores[r] : "";
-          html += `<td><input class="round-input" type="number" inputmode="numeric" placeholder="0" value="${escapeHtml(String(val))}" oninput="updateScore(${pIdx}, ${r}, this.value)" /></td>`;
+        for (let round = 0; round < state.rounds; round++) {
+          const value = player.scores?.[round] ?? "";
+          html += `<td><input class="round-input" type="number" inputmode="decimal" placeholder="0" value="${escapeHtml(String(value))}" aria-label="Round ${round + 1} score for ${escapeHtml(player.name)}" oninput="updateScore(${playerIndex}, ${round}, this.value)" /></td>`;
         }
 
-        html += `<td class="total-cell">
-          <div id="total-${pIdx}">${total}</div>
-          <div class="progress-bar"><div class="progress-fill ${total >= state.target ? "winner" : ""}" id="bar-${pIdx}" style="width:${pct}%"></div></div>
-        </td></tr>`;
+        html += `<td class="total-cell"><div id="total-${playerIndex}">${total}</div><div class="progress-bar"><div class="progress-fill ${total >= state.target ? "winner" : ""}" id="bar-${playerIndex}" style="width:${percent}%"></div></div></td></tr>`;
       });
 
       html += `</tbody></table>`;
@@ -936,42 +983,42 @@
       const maxScore = Math.max(...totals, 0);
       const hasScores = maxScore > 0;
       const rows = document.querySelectorAll("tbody tr");
-      state.players.forEach((p, pIdx) => {
-        const total = totals[pIdx];
+
+      state.players.forEach((player, playerIndex) => {
+        const total = totals[playerIndex];
         const isLeader = hasScores && total === maxScore;
-        const pct = Math.min(100, Math.max(0, (total / Math.max(1, state.target)) * 100));
-        const tEl = document.getElementById(`total-${pIdx}`);
-        const bEl = document.getElementById(`bar-${pIdx}`);
-        if (tEl) tEl.textContent = total;
-        if (bEl) {
-          bEl.style.width = `${pct}%`;
-          bEl.classList.toggle("winner", total >= state.target);
+        const percent = Math.min(100, Math.max(0, (total / Math.max(1, state.target)) * 100));
+        const totalElement = document.getElementById(`total-${playerIndex}`);
+        const barElement = document.getElementById(`bar-${playerIndex}`);
+        if (totalElement) totalElement.textContent = total;
+        if (barElement) {
+          barElement.style.width = `${percent}%`;
+          barElement.classList.toggle("winner", total >= state.target);
         }
-        if (rows[pIdx]) {
-          rows[pIdx].classList.toggle("leader-row", isLeader);
-          const crown = rows[pIdx].querySelector(".crown");
+        if (rows[playerIndex]) {
+          rows[playerIndex].classList.toggle("leader-row", isLeader);
+          const crown = rows[playerIndex].querySelector(".crown");
           if (crown) crown.textContent = isLeader ? "👑" : "";
         }
       });
     }
 
-    function updateName(pIdx, val) {
-      state.players[pIdx].name = val;
+    function updateName(playerIndex, value) {
+      state.players[playerIndex].name = value;
       saveState();
       updateCalcSelectors();
     }
 
-    function updateScore(pIdx, rIdx, val) {
-      state.players[pIdx].scores[rIdx] = val;
+    function updateScore(playerIndex, roundIndex, value) {
+      state.players[playerIndex].scores[roundIndex] = value;
       saveState();
       updateTotalsOnly();
     }
 
     function addPlayer(name) {
-      const label = name || `Player ${state.players.length + 1}`;
       state.players.push({
         id: "p" + Date.now() + Math.random().toString(16).slice(2, 5),
-        name: label,
+        name: name || `Player ${state.players.length + 1}`,
         scores: Array(state.rounds).fill("")
       });
       saveState();
@@ -979,8 +1026,8 @@
       updateCalcSelectors();
     }
 
-    function removePlayer(pIdx) {
-      state.players.splice(pIdx, 1);
+    function removePlayer(playerIndex) {
+      state.players.splice(playerIndex, 1);
       saveState();
       renderTable();
       updateCalcSelectors();
@@ -988,24 +1035,26 @@
 
     function addRound() {
       state.rounds += 1;
-      state.players.forEach(p => p.scores.push(""));
+      state.players.forEach(player => player.scores.push(""));
       saveState();
       renderTable();
       updateCalcSelectors();
     }
 
-    function removeRound(rIdx) {
+    function removeRound(roundIndex) {
       if (state.rounds <= 1) return;
       state.rounds -= 1;
-      state.players.forEach(p => p.scores.splice(rIdx, 1));
+      state.players.forEach(player => player.scores.splice(roundIndex, 1));
       saveState();
       renderTable();
       updateCalcSelectors();
     }
 
     function resetScores() {
-      if (!confirm("Clear all round scores? (Player names will stay.)")) return;
-      state.players.forEach(p => { p.scores = Array(state.rounds).fill(""); });
+      if (!window.confirm("Clear all round scores? Player names will stay.")) return;
+      state.players.forEach(player => {
+        player.scores = Array(state.rounds).fill("");
+      });
       saveState();
       renderTable();
     }
@@ -1015,13 +1064,15 @@
       document.getElementById("modeSoloBtn").classList.toggle("active", mode === "solo");
       document.getElementById("modeMultiBtn").classList.toggle("active", mode === "multi");
       document.getElementById("multiPanel").classList.toggle("hidden", mode !== "multi");
-      updateSyncBadge();
+
       if (mode === "solo") {
         stopPolling();
+        activeRoom = null;
         state = loadSolo();
         renderTable();
         updateCalcSelectors();
       }
+      updateSyncBadge();
     }
 
     function updateSyncBadge() {
@@ -1030,7 +1081,7 @@
         badge.textContent = "Live Firebase Sync";
         badge.classList.add("live");
       } else {
-        badge.textContent = "Local fallback (add DB URL for multi-device)";
+        badge.textContent = "Local fallback";
         badge.classList.remove("live");
       }
     }
@@ -1043,82 +1094,118 @@
       document.getElementById("activeRoomCode").textContent = code;
       document.getElementById("activeUsername").textContent = username;
 
-      const shareUrl = `${location.origin}${location.pathname}?room=${code}`;
+      const shareUrl = `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}`;
       document.getElementById("shareUrlText").textContent = shareUrl;
 
-      const qrEl = document.getElementById("qrcode");
-      qrEl.innerHTML = "";
+      const qrElement = document.getElementById("qrcode");
+      qrElement.innerHTML = "";
       if (typeof QRCode !== "undefined") {
-        new QRCode(qrEl, { text: shareUrl, width: 132, height: 132 });
+        qrElement.style.display = "block";
+        new QRCode(qrElement, { text: shareUrl, width: 132, height: 132 });
       }
       startPolling();
     }
 
-    function initCardKeypad() {
-      const keypad = document.getElementById("cardKeypad");
-      let html = "";
-      for (let i = 0; i <= 12; i++) {
-        html += `<button class="card-btn" onclick="addCard(${i})">${i}</button>`;
+    function initCardPicker() {
+      const numberGrid = document.getElementById("numberCardsGrid");
+      const modifierGrid = document.getElementById("modifierCardsGrid");
+
+      numberGrid.innerHTML = Array.from({ length: 13 }, (_, number) =>
+        `<button type="button" class="flip-card" data-number="${number}" onclick="toggleNumberCard(${number}, this)"><span>${number}</span><span class="card-sub">Card</span></button>`
+      ).join("");
+
+      modifierGrid.innerHTML =
+        [2, 4, 6, 8, 10].map(bonus =>
+          `<button type="button" class="flip-card modifier" data-bonus="${bonus}" onclick="toggleBonusCard(${bonus}, this)"><span>+${bonus}</span><span class="card-sub">Bonus</span></button>`
+        ).join("") +
+        `<button type="button" class="flip-card modifier" id="x2CardBtn" onclick="toggleX2Card(this)"><span>×2</span><span class="card-sub">Double</span></button>` +
+        `<button type="button" class="flip-card flip7-card" id="flip7CardBtn" onclick="toggleFlip7Card()"><span>+15</span><span class="card-sub">Flip 7</span></button>`;
+    }
+
+    function toggleNumberCard(number, element) {
+      if (selectedNumbers.has(number)) {
+        selectedNumbers.delete(number);
+        element.classList.remove("selected");
+      } else {
+        selectedNumbers.add(number);
+        element.classList.add("selected");
       }
-      [2, 4, 6, 8, 10].forEach(b => {
-        html += `<button class="card-btn bonus" onclick="addFlatBonus(${b})">+${b}</button>`;
-      });
-      html += `<button class="card-btn bonus" onclick="toggleX2()">×2</button>`;
-      html += `<button class="card-btn bonus" onclick="toggleFlip7()">Flip7 (+15)</button>`;
-      keypad.innerHTML = html;
+      renderCardState();
+    }
+
+    function toggleBonusCard(bonus, element) {
+      if (selectedFlatBonuses.has(bonus)) {
+        selectedFlatBonuses.delete(bonus);
+        element.classList.remove("selected");
+      } else {
+        selectedFlatBonuses.add(bonus);
+        element.classList.add("selected");
+      }
+      renderCardState();
+    }
+
+    function toggleX2Card(element) {
+      x2Active = !x2Active;
+      element.classList.toggle("selected", x2Active);
+      renderCardState();
+    }
+
+    function toggleFlip7Card() {
+      manualFlip7 = !manualFlip7;
+      renderCardState();
     }
 
     function calcCardTotal() {
-      const baseSum = pickedCards.reduce((a, b) => a + b, 0);
-      const bonusSum = flatBonuses.reduce((a, b) => a + b, 0);
-      return baseSum * multiplier + bonusSum + (flip7Bonus ? 15 : 0);
+      let numberTotal = 0;
+      selectedNumbers.forEach(number => { numberTotal += number; });
+      let bonusTotal = 0;
+      selectedFlatBonuses.forEach(bonus => { bonusTotal += bonus; });
+      const hasFlip7 = manualFlip7 || selectedNumbers.size >= 7;
+      return numberTotal * (x2Active ? 2 : 1) + bonusTotal + (hasFlip7 ? 15 : 0);
     }
 
-    function renderCalcState() {
-      const chips = document.getElementById("selectedCardsChips");
-      const parts = [
-        ...pickedCards.map(n => `<span class="chip">${n}</span>`),
-        ...flatBonuses.map(b => `<span class="chip">+${b}</span>`),
-        ...(multiplier === 2 ? [`<span class="chip">×2</span>`] : []),
-        ...(flip7Bonus ? [`<span class="chip">Flip7 (+15)</span>`] : [])
-      ];
-      chips.innerHTML = parts.length ? parts.join("") : `<span class="note">None</span>`;
+    function renderCardState() {
+      const hasFlip7 = manualFlip7 || selectedNumbers.size >= 7;
+      document.getElementById("flip7CardBtn").classList.toggle("selected", hasFlip7);
+      document.getElementById("cardCountNote").textContent =
+        `${selectedNumbers.size} number card${selectedNumbers.size === 1 ? "" : "s"} selected${hasFlip7 ? " • Flip 7 active!" : ""}`;
       document.getElementById("calcTotalDisplay").textContent = calcCardTotal();
     }
 
-    function addCard(n) { pickedCards.push(n); renderCalcState(); }
-    function addFlatBonus(b) { flatBonuses.push(b); renderCalcState(); }
-    function toggleX2() { multiplier = multiplier === 1 ? 2 : 1; renderCalcState(); }
-    function toggleFlip7() { flip7Bonus = !flip7Bonus; renderCalcState(); }
     function clearCards() {
-      pickedCards = [];
-      flatBonuses = [];
-      multiplier = 1;
-      flip7Bonus = false;
-      renderCalcState();
+      selectedNumbers.clear();
+      selectedFlatBonuses.clear();
+      x2Active = false;
+      manualFlip7 = false;
+      document.querySelectorAll(".flip-card.selected").forEach(button => button.classList.remove("selected"));
+      renderCardState();
     }
 
     function updateCalcSelectors() {
-      const pSel = document.getElementById("calcPlayerSelect");
-      const rSel = document.getElementById("calcRoundSelect");
-      pSel.innerHTML = state.players.map((p, i) => `<option value="${i}">${escapeHtml(p.name)}</option>`).join("");
-      let rHtml = "";
-      for (let r = 0; r < state.rounds; r++) rHtml += `<option value="${r}">Round ${r + 1}</option>`;
-      rSel.innerHTML = rHtml;
+      const playerSelect = document.getElementById("calcPlayerSelect");
+      const roundSelect = document.getElementById("calcRoundSelect");
+      playerSelect.innerHTML = state.players.map((player, index) =>
+        `<option value="${index}">${escapeHtml(player.name)}</option>`
+      ).join("");
+      roundSelect.innerHTML = Array.from({ length: state.rounds }, (_, round) =>
+        `<option value="${round}">Round ${round + 1}</option>`
+      ).join("");
     }
 
     function openLeaderboard() {
-      const list = document.getElementById("leaderboardList");
       const ranked = state.players
-        .map(p => ({ name: p.name || "Unnamed", total: getTotal(p) }))
+        .map(player => ({ name: player.name || "Unnamed", total: getTotal(player) }))
         .sort((a, b) => b.total - a.total);
-      list.innerHTML = ranked.length
-        ? ranked.map((p, i) => `
-            <li class="leaderboard-item ${i === 0 && p.total > 0 ? "top" : ""}">
-              <span><strong>${i === 0 && p.total > 0 ? "👑" : "#" + (i + 1)}</strong> ${escapeHtml(p.name)}</span>
-              <span class="lb-score">${p.total} pts</span>
-            </li>`).join("")
+
+      document.getElementById("leaderboardList").innerHTML = ranked.length
+        ? ranked.map((player, index) =>
+            `<li class="leaderboard-item ${index === 0 && player.total > 0 ? "top" : ""}">
+              <span><strong>${index === 0 && player.total > 0 ? "👑" : "#" + (index + 1)}</strong> ${escapeHtml(player.name)}</span>
+              <span class="lb-score">${player.total} pts</span>
+            </li>`
+          ).join("")
         : `<li class="leaderboard-item">No players added yet.</li>`;
+
       document.getElementById("leaderboardModal").classList.add("open");
     }
 
@@ -1129,12 +1216,13 @@
     document.getElementById("resetGameBtn").addEventListener("click", resetScores);
     document.getElementById("leaderboardBtn").addEventListener("click", openLeaderboard);
     document.getElementById("closeModalBtn").addEventListener("click", () => document.getElementById("leaderboardModal").classList.remove("open"));
-    document.getElementById("leaderboardModal").addEventListener("click", e => {
-      if (e.target.id === "leaderboardModal") e.target.classList.remove("open");
+    document.getElementById("leaderboardModal").addEventListener("click", event => {
+      if (event.target.id === "leaderboardModal") event.target.classList.remove("open");
     });
-    document.getElementById("targetScore").addEventListener("input", e => {
-      const v = parseInt(e.target.value, 10);
-      state.target = Number.isFinite(v) && v > 0 ? v : 200;
+
+    document.getElementById("targetScore").addEventListener("input", event => {
+      const value = parseInt(event.target.value, 10);
+      state.target = Number.isFinite(value) && value > 0 ? value : 200;
       saveState();
       updateTotalsOnly();
     });
@@ -1143,22 +1231,16 @@
       document.getElementById("cardCalcPanel").classList.toggle("hidden");
       updateCalcSelectors();
     });
+    document.getElementById("closeCalcBtn").addEventListener("click", () => document.getElementById("cardCalcPanel").classList.add("hidden"));
     document.getElementById("clearCardsBtn").addEventListener("click", clearCards);
     document.getElementById("applyCardScoreBtn").addEventListener("click", () => {
-      const pIdx = parseInt(document.getElementById("calcPlayerSelect").value, 10);
-      const rIdx = parseInt(document.getElementById("calcRoundSelect").value, 10);
-      if (!Number.isFinite(pIdx) || !Number.isFinite(rIdx) || !state.players[pIdx]) return;
-      state.players[pIdx].scores[rIdx] = calcCardTotal();
+      const playerIndex = parseInt(document.getElementById("calcPlayerSelect").value, 10);
+      const roundIndex = parseInt(document.getElementById("calcRoundSelect").value, 10);
+      if (!Number.isFinite(playerIndex) || !Number.isFinite(roundIndex) || !state.players[playerIndex]) return;
+      state.players[playerIndex].scores[roundIndex] = calcCardTotal();
       saveState();
       renderTable();
       clearCards();
-    });
-    document.getElementById("cameraInput").addEventListener("change", e => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const img = document.getElementById("photoPreview");
-      img.src = URL.createObjectURL(file);
-      document.getElementById("photoPreviewWrap").classList.remove("hidden");
     });
 
     document.getElementById("createRoomBtn").addEventListener("click", () => {
@@ -1180,12 +1262,12 @@
       const username = document.getElementById("usernameInput").value.trim() || "Player";
       const code = document.getElementById("joinCodeInput").value.trim().toUpperCase();
       if (!code) {
-        alert("Please enter a room code.");
+        window.alert("Please enter a room code.");
         return;
       }
       const existing = await fetchRoom(code);
       state = existing || { target: 200, rounds: 3, players: [] };
-      if (!state.players.some(p => p.name.toLowerCase() === username.toLowerCase())) {
+      if (!state.players.some(player => player.name.toLowerCase() === username.toLowerCase())) {
         state.players.push({
           id: "p" + Date.now(),
           name: username,
@@ -1199,9 +1281,13 @@
       updateCalcSelectors();
     });
 
-    document.getElementById("copyLinkBtn").addEventListener("click", () => {
+    document.getElementById("copyLinkBtn").addEventListener("click", async () => {
       const url = document.getElementById("shareUrlText").textContent;
-      navigator.clipboard?.writeText(url).then(() => alert("Join link copied!")).catch(() => {});
+      try {
+        await navigator.clipboard.writeText(url);
+        document.getElementById("copyLinkBtn").textContent = "Copied!";
+        setTimeout(() => document.getElementById("copyLinkBtn").textContent = "Copy Join Link", 1500);
+      } catch (error) {}
     });
 
     document.getElementById("leaveRoomBtn").addEventListener("click", () => {
@@ -1209,26 +1295,21 @@
       activeRoom = null;
       document.getElementById("lobbyActiveView").classList.add("hidden");
       document.getElementById("lobbyJoinView").classList.remove("hidden");
+      state = loadSolo();
+      renderTable();
     });
 
-    initCardKeypad();
-    renderCalcState();
+    initCardPicker();
+    renderCardState();
     renderTable();
     updateCalcSelectors();
+    updateSyncBadge();
 
-    const params = new URLSearchParams(location.search);
-    const roomParam = params.get("room");
+    const roomParam = new URLSearchParams(location.search).get("room");
     if (roomParam) {
       setMode("multi");
       document.getElementById("joinCodeInput").value = roomParam.toUpperCase();
     }
-    document.getElementById("closeCalcBtn")?.addEventListener("click", () => {
-      document.getElementById("cardCalcPanel").classList.add("hidden");
-    });
-    
   </script>
 </body>
 </html>
-
-
- 
