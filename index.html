@@ -262,6 +262,11 @@
       text-transform: uppercase;
     }
 
+    th.active-round,
+    td.active-round {
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
     th:first-child,
     td:first-child {
       position: sticky;
@@ -542,9 +547,18 @@
 
     #qrcode {
       display: none;
+      max-width: 148px;
       padding: 8px;
       background: #fff;
       border-radius: 8px;
+      color: #111827;
+      font-size: 0.8rem;
+      overflow-wrap: anywhere;
+    }
+
+    #qrcode img,
+    #qrcode canvas {
+      display: block;
     }
 
     .share-url {
@@ -866,7 +880,7 @@
             <button class="btn-danger" id="leaveRoomBtn" type="button">Leave</button>
           </div>
           <div class="qr-wrap">
-            <div id="qrcode"></div>
+            <div id="qrcode" role="img" aria-label="QR code for room invite"></div>
             <div>
               <button class="btn-secondary" id="copyLinkBtn" type="button">Copy Join Link</button>
               <div class="share-url" id="shareUrlText"></div>
@@ -899,6 +913,7 @@
   </div>
   <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script>
     const FIREBASE_DB_URL = "https://flip7-8e0b2-default-rtdb.europe-west1.firebasedatabase.app/";
     const SOLO_KEY = "flip7_solo_v3";
@@ -1068,30 +1083,36 @@
         if (!saveSucceeded || revision !== stateRevision) return;
         const remote = await fetchRoom(activeRoom);
         if (remote && revision === stateRevision) {
-          const previousCurrentRound = Number(state.currentRound) || 0;
-          ensurePlayerIds();
-          const currentPlayers = state.players;
-          const priorPlayersById = new Map(currentPlayers.map(player => [player.id, player]));
-          const priorPlayersByName = new Map(currentPlayers.map(player => [
-            String(player.name || "").toLowerCase(), player
-          ]));
-          state = remote;
-          ensurePlayerIds();
-          state.players.forEach(player => {
-            if (player.scores.length) return;
-            const previous = priorPlayersById.get(player.id) ||
-              priorPlayersByName.get(String(player.name || "").toLowerCase());
-            if (previous && previous.scores.length) player.scores = previous.scores.slice();
-          });
-          getMyPlayerId();
-          renderTable();
-          updateCalcSelectors();
-          if (state.currentRound > previousCurrentRound) {
-            checkRoundWin(previousCurrentRound);
-          }
-          advanceCompletedRoundIfReady();
+          applyRoomState(remote);
         }
       }, 2500);
+    }
+
+    function applyRoomState(remote) {
+      const previousCurrentRound = Number(state.currentRound) || 0;
+      ensurePlayerIds();
+      const priorPlayersById = new Map(state.players.map(player => [player.id, player]));
+      const priorPlayersByName = new Map(state.players.map(player => [
+        String(player.name || "").toLowerCase(), player
+      ]));
+      state = remote;
+      ensurePlayerIds();
+      state.players.forEach(player => {
+        if (!player.scores.length) {
+          const previous = priorPlayersById.get(player.id) ||
+            priorPlayersByName.get(String(player.name || "").toLowerCase());
+          if (previous?.scores.length) player.scores = previous.scores.slice();
+        }
+        ensurePlayerScoreSlots(player);
+      });
+      ensureCurrentRound();
+      getMyPlayerId();
+      renderTable();
+      updateCalcSelectors();
+      if (state.currentRound > previousCurrentRound) {
+        checkRoundWin(previousCurrentRound);
+      }
+      if (isRoomHost()) advanceCompletedRoundIfReady();
     }
 
     function stopPolling() {
@@ -1210,7 +1231,8 @@
       let html = `<table><thead><tr><th>Player</th>`;
 
       for (let round = 0; round < state.rounds; round++) {
-        html += `<th>R${round + 1}${state.rounds > 1 && canChangeRounds ? ` <button class="icon-btn" type="button" title="Remove round" onclick="removeRound(${round})">×</button>` : ""}</th>`;
+        const activeRound = round === state.currentRound;
+        html += `<th class="${activeRound ? "active-round" : ""}"${activeRound ? ' aria-current="true" title="Active round"' : ""}>R${round + 1}${state.rounds > 1 && canChangeRounds ? ` <button class="icon-btn" type="button" title="Remove round" onclick="removeRound(${round})">×</button>` : ""}</th>`;
       }
 
       html += `<th>Total</th></tr></thead><tbody>`;
@@ -1233,7 +1255,7 @@
 
         for (let round = 0; round < state.rounds; round++) {
           const value = player.scores?.[round] ?? "";
-          html += `<td><input class="round-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="${escapeHtml(String(value))}" aria-label="Round ${round + 1} score for ${escapeHtml(player.name)}" ${!canEditScore ? "readonly" : ""} oninput="this.value = sanitizeScore(this.value); updateScore(this.closest('tr').dataset.playerId, ${round}, this.value)" onblur="handleRoundScoreCommit(${round})" /></td>`;
+          html += `<td class="${round === state.currentRound ? "active-round" : ""}"><input class="round-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="${escapeHtml(String(value))}" aria-label="Round ${round + 1} score for ${escapeHtml(player.name)}" ${!canEditScore ? "readonly" : ""} oninput="this.value = sanitizeScore(this.value); updateScore(this.closest('tr').dataset.playerId, ${round}, this.value)" onblur="handleRoundScoreCommit(${round})" /></td>`;
         }
 
         html += `<td class="total-cell"><div id="total-${playerIndex}">${total}</div><div class="progress-bar"><div class="progress-fill ${total >= state.target ? "winner" : ""}" id="bar-${playerIndex}" style="width:${percent}%"></div></div></td></tr>`;
@@ -1374,6 +1396,9 @@
       if (typeof QRCode !== "undefined") {
         qrElement.style.display = "block";
         new QRCode(qrElement, { text: shareUrl, width: 132, height: 132 });
+      } else {
+        qrElement.textContent = "QR code unavailable. Use the room code or join link.";
+        qrElement.style.display = "block";
       }
       startPolling();
     }
@@ -1480,6 +1505,23 @@
           : String(state.currentRound);
     }
 
+    document.getElementById("calcRoundSelect").addEventListener("change", event => {
+      if (mode === "multi" && !isRoomHost()) {
+        updateCalcSelectors();
+        return;
+      }
+      const round = Number.parseInt(event.target.value, 10);
+      if (!Number.isInteger(round) || round < 0 || round >= state.rounds) {
+        updateCalcSelectors();
+        return;
+      }
+      if (state.currentRound !== round) {
+        state.currentRound = round;
+        saveState();
+        renderTable();
+      }
+    });
+
     function renderLeaderboard() {
       const ranked = state.players
         .map(player => ({ name: player.name || "Unnamed", total: getTotal(player) }))
@@ -1563,6 +1605,7 @@
     }
 
     function advanceCompletedRoundIfReady() {
+      if (mode === "multi" && !isRoomHost()) return false;
       const roundIndex = state.currentRound;
       const complete = state.players.length > 0 && state.players.every(player =>
         /^\d+$/.test(String(player.scores?.[roundIndex] ?? "").trim())
