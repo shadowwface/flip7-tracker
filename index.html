@@ -315,6 +315,39 @@
       text-align: center;
     }
 
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .host-actions {
+      display: inline-flex;
+      gap: 4px;
+      margin-left: 2px;
+    }
+
+    .btn-mini {
+      min-height: 28px;
+      padding: 3px 7px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 6px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+
+    .btn-mini:hover {
+      color: var(--text);
+      border-color: var(--accent);
+    }
+
+    .btn-mini.danger:hover {
+      color: #ffb4b4;
+      border-color: #e06c75;
+    }
+
     .total-cell {
       min-width: 96px;
       background: rgba(255, 255, 255, 0.035);
@@ -693,45 +726,6 @@
       .flip-card {
         height: 68px;
       }
-      /* Hide up/down spinner arrows on score inputs */
-input[type="number"]::-webkit-inner-spin-button,
-input[type="number"]::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-<input
-  type="text"
-  inputmode="numeric"
-  pattern="[0-9]*"
-  value="${p.scores[r] ?? ''}"
-  ${isHost ? "" : "readonly"}
-  onchange="setPlayerScore('${p.id}', ${r}, this.value)"
-  oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-/>
-
-/* Host moderation buttons (Rename / Kick) */
-.host-actions {
-  display: inline-flex;
-  gap: 4px;
-  margin-left: 6px;
-}
-.btn-mini {
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--muted);
-  border-radius: 6px;
-  padding: 2px 6px;
-  font-size: 0.72rem;
-  cursor: pointer;
-}
-.btn-mini:hover {
-  color: var(--text);
-  border-color: var(--accent);
-}
-.btn-mini.danger:hover {
-  color: #ffb4b4;
-  border-color: #e06c75;
-}
     }
   </style>
 </head>
@@ -863,6 +857,7 @@ input[type="number"]::-webkit-outer-spin-button {
     let mode = "solo";
     let activeRoom = null;
     let activeUser = "";
+    let activeUserId = "";
     let pollTimer = null;
     let state = loadSolo();
 
@@ -974,64 +969,64 @@ input[type="number"]::-webkit-outer-spin-button {
       }
       return code;
     }
-// Track who is host in multiplayer (set to true when creating a room)
-let isHost = true;
 
-// Ensure every player has a unique ID (prevents points going to host at index 0)
-function ensurePlayerIds() {
-  state.players.forEach((p, idx) => {
-    if (!p.id) {
-      p.id = "p_" + Date.now() + "_" + idx + "_" + Math.random().toString(36).slice(2, 6);
+    function ensurePlayerIds() {
+      state.players.forEach((player, index) => {
+        if (!player.id) {
+          player.id = "p_" + Date.now() + "_" + index + "_" + Math.random().toString(36).slice(2, 6);
+        }
+        if (!Array.isArray(player.scores)) player.scores = [];
+      });
     }
-    if (!Array.isArray(p.scores)) p.scores = [];
-  });
-}
 
-// Clamp score so it can NEVER go below 0
-function sanitizeScore(val) {
-  const num = parseInt(String(val).replace(/[^0-9]/g, ""), 10);
-  if (isNaN(num) || num < 0) return 0;
-  return num;
-}
+    function sanitizeScore(value) {
+      const cleaned = String(value).replace(/[^0-9]/g, "");
+      return cleaned === "" ? "" : String(Math.max(0, parseInt(cleaned, 10)));
+    }
 
-// Host check: update any player's score by playerId
-function setPlayerScore(playerId, roundIndex, rawValue) {
-  ensurePlayerIds();
-  const player = state.players.find(p => p.id === playerId);
-  if (!player) return;
-  const cleanScore = sanitizeScore(rawValue);
-  player.scores[roundIndex] = cleanScore;
-  if (typeof saveState === "function") saveState();
-  if (typeof render === "function") render();
-}
+    function isRoomHost() {
+      return mode === "multi" && activeRoom && state.hostId === activeUserId;
+    }
 
-// Host-only: Rename player (to fix NSFW / offensive nicknames)
-function hostRenamePlayer(playerId) {
-  if (!isHost) return;
-  ensurePlayerIds();
-  const player = state.players.find(p => p.id === playerId);
-  if (!player) return;
-  const nextName = prompt("Enter a new nickname for this player:", player.name);
-  if (nextName === null) return;
-  const cleaned = nextName.trim().slice(0, 20);
-  if (!cleaned) return;
-  player.name = cleaned;
-  if (typeof saveState === "function") saveState();
-  if (typeof render === "function") render();
-}
+    function setPlayerScore(playerId, roundIndex, rawValue) {
+      ensurePlayerIds();
+      if (mode === "multi" && !isRoomHost()) return;
+      const player = state.players.find(candidate => candidate.id === playerId);
+      if (!player) return;
+      player.scores[roundIndex] = sanitizeScore(rawValue);
+      saveState();
+      updateTotalsOnly();
+    }
 
-// Host-only: Kick player from the room
-function hostKickPlayer(playerId) {
-  if (!isHost) return;
-  ensurePlayerIds();
-  const player = state.players.find(p => p.id === playerId);
-  if (!player) return;
-  if (!confirm(`Kick "${player.name}" from the room?`)) return;
-  state.players = state.players.filter(p => p.id !== playerId);
-  if (typeof saveState === "function") saveState();
-  if (typeof render === "function") render();
-}
+    function hostRenamePlayer(playerId) {
+      if (!isRoomHost()) return;
+      ensurePlayerIds();
+      const player = state.players.find(candidate => candidate.id === playerId);
+      if (!player) return;
+      const nextName = prompt("Enter a new nickname for this player:", player.name);
+      if (nextName === null) return;
+      const cleaned = nextName.trim().slice(0, 24);
+      if (!cleaned) return;
+      player.name = cleaned;
+      saveState();
+      renderTable();
+      updateCalcSelectors();
+    }
+
+    function hostKickPlayer(playerId) {
+      if (!isRoomHost()) return;
+      ensurePlayerIds();
+      const player = state.players.find(candidate => candidate.id === playerId);
+      if (!player) return;
+      if (!confirm(`Kick "${player.name}" from the room?`)) return;
+      if (playerId === activeUserId) return;
+      state.players = state.players.filter(candidate => candidate.id !== playerId);
+      saveState();
+      renderTable();
+      updateCalcSelectors();
+    }
     function renderTable() {
+      ensurePlayerIds();
       document.getElementById("targetScore").value = state.target || 200;
       const wrap = document.getElementById("tableWrap");
 
@@ -1055,15 +1050,22 @@ function hostKickPlayer(playerId) {
         const total = totals[playerIndex];
         const isLeader = hasScores && total === maxScore;
         const percent = Math.min(100, Math.max(0, (total / Math.max(1, state.target)) * 100));
+        const canModerate = isRoomHost();
+        const canEditName = mode === "solo" || canModerate;
+        const canEditScore = mode === "solo" || canModerate;
         html += `<tr class="${isLeader ? "leader-row" : ""}"><td><div class="player-cell">
           <span class="crown">${isLeader ? "👑" : ""}</span>
-          <input class="name-input" type="text" value="${escapeHtml(player.name)}" maxlength="24" aria-label="Player name" oninput="updateName(${playerIndex}, this.value)" />
-          <button class="icon-btn" type="button" title="Remove player" onclick="removePlayer(${playerIndex})">🗑</button>
+          <input class="name-input" type="text" value="${escapeHtml(player.name)}" maxlength="24" aria-label="Player name" ${canEditName ? "" : "readonly"} oninput="updateName(${playerIndex}, this.value)" />
+          ${mode === "solo"
+            ? `<button class="icon-btn" type="button" title="Remove player" onclick="removePlayer(${playerIndex})">🗑</button>`
+            : canModerate
+              ? `<span class="host-actions"><button type="button" class="btn-mini" onclick="hostRenamePlayer('${player.id}')">Edit</button>${player.id === activeUserId ? "" : `<button type="button" class="btn-mini danger" onclick="hostKickPlayer('${player.id}')">Kick</button>`}</span>`
+              : ""}
         </div></td>`;
 
         for (let round = 0; round < state.rounds; round++) {
           const value = player.scores?.[round] ?? "";
-          html += `<td><input class="round-input" type="number" inputmode="decimal" placeholder="0" value="${escapeHtml(String(value))}" aria-label="Round ${round + 1} score for ${escapeHtml(player.name)}" oninput="updateScore(${playerIndex}, ${round}, this.value)" /></td>`;
+          html += `<td><input class="round-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="${escapeHtml(String(value))}" aria-label="Round ${round + 1} score for ${escapeHtml(player.name)}" ${canEditScore ? "" : "readonly"} oninput="this.value = sanitizeScore(this.value); updateScore(${playerIndex}, ${round}, this.value)" /></td>`;
         }
 
         html += `<td class="total-cell"><div id="total-${playerIndex}">${total}</div><div class="progress-bar"><div class="progress-fill ${total >= state.target ? "winner" : ""}" id="bar-${playerIndex}" style="width:${percent}%"></div></div></td></tr>`;
@@ -1105,7 +1107,8 @@ function hostKickPlayer(playerId) {
     }
 
     function updateScore(playerIndex, roundIndex, value) {
-      state.players[playerIndex].scores[roundIndex] = value;
+      if (mode === "multi" && !isRoomHost()) return;
+      state.players[playerIndex].scores[roundIndex] = sanitizeScore(value);
       saveState();
       updateTotalsOnly();
     }
@@ -1277,27 +1280,23 @@ function hostKickPlayer(playerId) {
     }
 
     function updateCalcSelectors() {
-  ensurePlayerIds();
-  const pSel = document.getElementById("calcPlayerSelect");
-  const rSel = document.getElementById("calcRoundSelect");
-  if (!pSel || !rSel) return;
+      ensurePlayerIds();
+      const playerSelect = document.getElementById("calcPlayerSelect");
+      const roundSelect = document.getElementById("calcRoundSelect");
+      if (!playerSelect || !roundSelect) return;
 
-  const previousId = pSel.value;
-  pSel.innerHTML = state.players
-    .map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`)
-    .join("");
+      const previousPlayerId = playerSelect.value;
+      playerSelect.innerHTML = state.players
+        .map(player => `<option value="${escapeHtml(player.id)}">${escapeHtml(player.name)}</option>`)
+        .join("");
+      if (previousPlayerId && state.players.some(player => player.id === previousPlayerId)) {
+        playerSelect.value = previousPlayerId;
+      }
 
-  // Keep the user's selected player highlighted after updates
-  if (previousId && state.players.some(p => p.id === previousId)) {
-    pSel.value = previousId;
-  }
-
-  let rHtml = "";
-  for (let r = 0; r < state.rounds; r++) {
-    rHtml += `<option value="${r}">Round ${r + 1}</option>`;
-  }
-  rSel.innerHTML = rHtml;
-}
+      roundSelect.innerHTML = Array.from({ length: state.rounds }, (_, round) =>
+        `<option value="${round}">Round ${round + 1}</option>`
+      ).join("");
+    }
 
     function openLeaderboard() {
       const ranked = state.players
@@ -1341,10 +1340,13 @@ function hostKickPlayer(playerId) {
     document.getElementById("closeCalcBtn").addEventListener("click", () => document.getElementById("cardCalcPanel").classList.add("hidden"));
     document.getElementById("clearCardsBtn").addEventListener("click", clearCards);
     document.getElementById("applyCardScoreBtn").addEventListener("click", () => {
-      const playerIndex = parseInt(document.getElementById("calcPlayerSelect").value, 10);
+      const playerId = document.getElementById("calcPlayerSelect").value;
       const roundIndex = parseInt(document.getElementById("calcRoundSelect").value, 10);
-      if (!Number.isFinite(playerIndex) || !Number.isFinite(roundIndex) || !state.players[playerIndex]) return;
-      state.players[playerIndex].scores[roundIndex] = calcCardTotal();
+      ensurePlayerIds();
+      const player = state.players.find(candidate => candidate.id === playerId);
+      if (!player || !Number.isFinite(roundIndex)) return;
+      if (mode === "multi" && !isRoomHost()) return;
+      player.scores[roundIndex] = calcCardTotal();
       saveState();
       renderTable();
       clearCards();
@@ -1353,10 +1355,12 @@ function hostKickPlayer(playerId) {
     document.getElementById("createRoomBtn").addEventListener("click", () => {
       const username = document.getElementById("usernameInput").value.trim() || "Host";
       const code = genRoomCode();
+      activeUserId = "p" + Date.now() + Math.random().toString(16).slice(2, 5);
       state = {
         target: 200,
         rounds: 3,
-        players: [{ id: "p" + Date.now(), name: username, scores: ["", "", ""] }]
+        hostId: activeUserId,
+        players: [{ id: activeUserId, name: username, scores: ["", "", ""] }]
       };
       activeRoom = code;
       saveState();
@@ -1374,12 +1378,19 @@ function hostKickPlayer(playerId) {
       }
       const existing = await fetchRoom(code);
       state = existing || { target: 200, rounds: 3, players: [] };
-      if (!state.players.some(player => player.name.toLowerCase() === username.toLowerCase())) {
-        state.players.push({
-          id: "p" + Date.now(),
+      ensurePlayerIds();
+      if (!state.hostId && state.players[0]) state.hostId = state.players[0].id;
+      let player = state.players.find(candidate => candidate.name.toLowerCase() === username.toLowerCase());
+      if (!player) {
+        activeUserId = "p" + Date.now() + Math.random().toString(16).slice(2, 5);
+        player = {
+          id: activeUserId,
           name: username,
           scores: Array(state.rounds).fill("")
-        });
+        };
+        state.players.push(player);
+      } else {
+        activeUserId = player.id;
       }
       activeRoom = code;
       saveState();
@@ -1400,6 +1411,8 @@ function hostKickPlayer(playerId) {
     document.getElementById("leaveRoomBtn").addEventListener("click", () => {
       stopPolling();
       activeRoom = null;
+      activeUser = "";
+      activeUserId = "";
       document.getElementById("lobbyActiveView").classList.add("hidden");
       document.getElementById("lobbyJoinView").classList.remove("hidden");
       state = loadSolo();
@@ -1417,12 +1430,6 @@ function hostKickPlayer(playerId) {
       setMode("multi");
       document.getElementById("joinCodeInput").value = roomParam.toUpperCase();
     }
-    ${isHost ? `
-  <span class="host-actions">
-    <button type="button" class="btn-mini" onclick="hostRenamePlayer('${p.id}')">Edit</button>
-    <button type="button" class="btn-mini danger" onclick="hostKickPlayer('${p.id}')">Kick</button>
-  </span>
-` : ""}
   </script>
 </body>
 </html>
