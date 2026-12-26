@@ -1,24 +1,27 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Flip 7 Score Tracker</title>
+  <!-- QR Code library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
-        :root {
-      --bg: #070d1f;
-      --surface: #0f1b3d;
-      --border: #24396d;
-      --text: #fdf2f8;
-      --muted: #9fb2dc;
-      --primary: #ec4899;
-      --primary-hover: #db2777;
-      --accent: #f472b6;
-      --danger: #fb7185;
-      --success: #34d399;
+    :root {
+      --bg: #0f172a;          /* Calm muted navy */
+      --surface: #182235;     /* Soft slate-navy card */
+      --surface-2: #22304a;   /* Elevated surface */
+      --border: #31415f;      /* Subtle border */
+      --text: #e2e8f0;        /* Soft off-white */
+      --muted: #94a3b8;       /* Muted slate text */
+      --accent: #c08497;      /* Dusty rose */
+      --accent-hover: #ad7285;
+      --plum: #462b3c;        /* Muted plum highlight */
+      --total-text: #f3e8c8;  /* High-contrast warm gold */
+      --success: #6ee7b7;
+      --danger: #f09595;
       --radius: 12px;
     }
-
 
     * {
       box-sizing: border-box;
@@ -28,10 +31,11 @@
     }
 
     body {
-      background-color: var(--bg);
+      background: var(--bg);
       color: var(--text);
       padding: 16px;
       line-height: 1.5;
+      min-height: 100vh;
     }
 
     .container {
@@ -51,7 +55,7 @@
     .title-group h1 {
       font-size: 1.5rem;
       font-weight: 800;
-      letter-spacing: -0.02em;
+      color: #f8fafc;
     }
 
     .title-group p {
@@ -59,31 +63,71 @@
       color: var(--muted);
     }
 
-    .target-bar {
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    .mode-switch {
+      display: inline-flex;
       background: var(--surface);
       border: 1px solid var(--border);
-      padding: 6px 12px;
       border-radius: 999px;
-      font-size: 0.9rem;
+      padding: 4px;
+      gap: 4px;
     }
 
-    .target-bar input {
-      width: 64px;
-      padding: 4px 6px;
+    .mode-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    .card {
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      text-align: center;
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card.flush {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .between {
+      justify-content: space-between;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.82rem;
       font-weight: 600;
     }
 
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 16px;
+    .badge.live {
+      border-color: var(--success);
+      color: var(--success);
     }
 
     button {
@@ -101,42 +145,65 @@
     }
 
     .btn-primary {
-      background: var(--primary);
-      color: #fff;
+      background: var(--accent);
+      color: #0f172a;
     }
 
     .btn-primary:hover {
-      background: var(--primary-hover);
+      background: var(--accent-hover);
     }
 
     .btn-secondary {
-      background: var(--surface);
+      background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
     }
 
     .btn-secondary:hover {
-      background: #f1f5f9;
+      background: #2b3c5c;
     }
 
     .btn-danger {
-      background: #fef2f2;
+      background: #3a1f24;
       color: var(--danger);
-      border: 1px solid #fecaca;
+      border: 1px solid #6b323a;
     }
 
     .btn-danger:hover {
-      background: #fee2e2;
+      background: #4b282e;
     }
 
-    .card {
-      background: var(--surface);
+    input[type="text"],
+    input[type="number"] {
+      background: var(--bg);
+      color: var(--text);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 0.92rem;
     }
 
+    input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .target-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .target-bar input {
+      width: 72px;
+      text-align: center;
+      padding: 6px 8px;
+      font-weight: 700;
+    }
+
+    /* Table */
     .table-wrap {
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
@@ -156,12 +223,12 @@
     }
 
     th {
-      background: #f1f5f9;
-      font-size: 0.85rem;
+      background: #131c2e;
+      color: #d6a4b5;
+      font-size: 0.8rem;
       font-weight: 700;
-      color: #334155;
       text-transform: uppercase;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.04em;
     }
 
     th:first-child, td:first-child {
@@ -170,8 +237,8 @@
       left: 0;
       background: inherit;
       z-index: 2;
-      min-width: 180px;
-      box-shadow: 2px 0 5px rgba(0, 0, 0, 0.03);
+      min-width: 175px;
+      box-shadow: 2px 0 6px rgba(0, 0, 0, 0.18);
     }
 
     tbody tr {
@@ -179,7 +246,7 @@
     }
 
     tbody tr.leader-row {
-          background: #331336;
+      background: var(--plum);
     }
 
     .player-cell {
@@ -189,56 +256,47 @@
     }
 
     .crown {
-      font-size: 1rem;
-      display: inline-block;
       width: 20px;
       text-align: center;
+      font-size: 0.95rem;
     }
 
     .name-input {
       width: 120px;
       border: 1px solid transparent;
       background: transparent;
-      font-weight: 600;
-      font-size: 0.95rem;
       color: var(--text);
+      font-weight: 600;
       padding: 4px 6px;
-      border-radius: 6px;
     }
 
     .name-input:focus {
-      outline: none;
-      border-color: var(--primary);
-      background: #fff;
+      background: var(--bg);
+      border-color: var(--accent);
     }
 
     .round-input {
       width: 66px;
       padding: 6px;
+      text-align: center;
+      background: var(--bg);
+      color: var(--text);
       border: 1px solid var(--border);
       border-radius: 6px;
-      text-align: center;
-      font-size: 0.95rem;
     }
 
-    .round-input:focus {
-      outline: none;
-      border-color: var(--primary);
-      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
-    }
-
-        .total-cell {
+    .total-cell {
       font-weight: 800;
       font-size: 1.08rem;
-      min-width: 96px;
-      color: #fef08a;
+      color: var(--total-text);
       background: rgba(255, 255, 255, 0.04);
+      min-width: 96px;
     }
 
     .progress-bar {
       width: 100%;
       height: 5px;
-      background: #e2e8f0;
+      background: var(--surface-2);
       border-radius: 999px;
       margin-top: 4px;
       overflow: hidden;
@@ -246,7 +304,7 @@
 
     .progress-fill {
       height: 100%;
-      background: var(--primary);
+      background: var(--accent);
       border-radius: 999px;
       transition: width 0.2s ease;
     }
@@ -255,37 +313,93 @@
       background: var(--success);
     }
 
-    .round-header-inner {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
     .icon-btn {
       background: transparent;
       color: var(--muted);
-      padding: 2px 5px;
-      font-size: 0.8rem;
+      padding: 2px 6px;
+      font-size: 0.85rem;
       border-radius: 4px;
     }
 
     .icon-btn:hover {
-      background: #e2e8f0;
+      background: var(--surface-2);
       color: var(--danger);
     }
 
-    .empty-state {
-      padding: 28px;
-      text-align: center;
-      color: var(--muted);
-      font-size: 0.95rem;
+    /* Card Counter */
+    .keypad-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+      gap: 8px;
+      margin: 10px 0;
+    }
+
+    .card-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 6px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    .card-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .card-btn.bonus {
+      background: #2f2538;
+      border-color: #6b4b68;
+      color: #f0c9d6;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-height: 30px;
+      margin: 8px 0;
+    }
+
+    .chip {
+      background: var(--plum);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    /* QR Box */
+    .qr-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      margin-top: 12px;
+    }
+
+    #qrcode {
+      background: #fff;
+      padding: 10px;
+      border-radius: 10px;
+      display: inline-block;
+    }
+
+    .room-code-display {
+      font-size: 1.6rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--total-text);
     }
 
     /* Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.45);
+      background: rgba(8, 12, 22, 0.7);
       display: none;
       align-items: center;
       justify-content: center;
@@ -299,23 +413,11 @@
 
     .modal {
       background: var(--surface);
+      border: 1px solid var(--border);
       border-radius: var(--radius);
       width: 100%;
       max-width: 440px;
       padding: 20px;
-      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
-    }
-
-    .modal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-    }
-
-    .modal-header h2 {
-      font-size: 1.2rem;
-      font-weight: 800;
     }
 
     .leaderboard-list {
@@ -323,6 +425,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
+      margin-top: 12px;
     }
 
     .leaderboard-item {
@@ -331,36 +434,34 @@
       align-items: center;
       padding: 10px 12px;
       border-radius: 8px;
-      background: #f8fafc;
+      background: var(--bg);
       border: 1px solid var(--border);
     }
 
     .leaderboard-item.top {
-      background: #fffbeb;
-      border-color: #fde68a;
-    }
-
-    .rank {
-      font-weight: 800;
-      width: 28px;
-      color: var(--muted);
-    }
-
-    .lb-name {
-      flex: 1;
-      font-weight: 600;
+      background: var(--plum);
+      border-color: var(--accent);
     }
 
     .lb-score {
       font-weight: 800;
-      font-size: 1.05rem;
+      color: var(--total-text);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .note {
+      font-size: 0.82rem;
+      color: var(--muted);
     }
 
     footer {
-      margin-top: 14px;
       text-align: center;
       font-size: 0.8rem;
       color: var(--muted);
+      margin-top: 18px;
     }
   </style>
 </head>
@@ -369,35 +470,127 @@
     <header>
       <div class="title-group">
         <h1>Flip 7 Score Tracker</h1>
-        <p>Track round scores and automatic totals for every player</p>
+        <p>Solo on one device or Multiplayer Lobby with QR code &amp; card counter</p>
       </div>
-      <div class="target-bar">
-        <label for="targetScore"><strong>Target:</strong></label>
-        <input type="number" id="targetScore" min="1" value="200">
-        <span>pts</span>
+      <div class="mode-switch">
+        <button class="mode-btn active" id="modeSoloBtn">Solo Mode</button>
+        <button class="mode-btn" id="modeMultiBtn">Multiplayer Lobby</button>
       </div>
     </header>
 
-    <div class="controls">
-      <button class="btn-primary" id="addPlayerBtn">+ Add Player</button>
-      <button class="btn-primary" id="addRoundBtn">+ Add Round</button>
-      <button class="btn-secondary" id="leaderboardBtn">🏆 Leaderboard</button>
-      <button class="btn-danger" id="resetGameBtn">Reset Scores</button>
-    </div>
+    <!-- MULTIPLAYER LOBBY PANEL -->
+    <section class="card hidden" id="multiPanel">
+      <div class="row between" style="margin-bottom: 12px;">
+        <h2 style="font-size: 1.1rem;">Multiplayer Lobby</h2>
+        <span class="badge" id="syncStatus">Local fallback (no DB URL)</span>
+      </div>
 
-    <div class="card">
+      <div id="lobbyJoinView">
+        <div class="row" style="margin-bottom: 10px;">
+          <input type="text" id="usernameInput" placeholder="Enter your username" maxlength="20" />
+          <input type="text" id="joinCodeInput" placeholder="Room code (e.g. AB12CD)" maxlength="8" style="text-transform: uppercase;" />
+        </div>
+        <div class="row">
+          <button class="btn-primary" id="createRoomBtn">Create New Room</button>
+          <button class="btn-secondary" id="joinRoomBtn">Join Room</button>
+        </div>
+        <p class="note" style="margin-top: 10px;">
+          Tip: Add your Firebase Realtime Database URL in the script (<code>FIREBASE_DB_URL</code>) to sync live across different phones. Without it, rooms work locally in this browser.
+        </p>
+      </div>
+
+      <div id="lobbyActiveView" class="hidden">
+        <div class="row between">
+          <div>
+            <div class="note">Room Code</div>
+            <div class="room-code-display" id="activeRoomCode">------</div>
+            <div class="note">Signed in as: <strong id="activeUsername"></strong></div>
+          </div>
+          <div class="row">
+            <button class="btn-secondary" id="copyLinkBtn">Copy Join Link</button>
+            <button class="btn-danger" id="leaveRoomBtn">Leave Room</button>
+          </div>
+        </div>
+        <div class="qr-wrap">
+          <div id="qrcode"></div>
+          <div>
+            <p style="font-weight: 600; margin-bottom: 4px;">Scan to join lobby</p>
+            <p class="note" id="shareUrlText" style="word-break: break-all;"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTROLS -->
+    <section class="card">
+      <div class="row between">
+        <div class="row">
+          <button class="btn-primary" id="addPlayerBtn">+ Add Player</button>
+          <button class="btn-primary" id="addRoundBtn">+ Add Round</button>
+          <button class="btn-secondary" id="toggleCalcBtn">Card Counter</button>
+          <button class="btn-secondary" id="leaderboardBtn">🏆 Leaderboard</button>
+          <button class="btn-danger" id="resetGameBtn">Reset Scores</button>
+        </div>
+        <div class="target-bar">
+          <label for="targetScore"><strong>Target:</strong></label>
+          <input type="number" id="targetScore" min="1" value="200" />
+          <span>pts</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CARD COUNTER & CAMERA HELPER -->
+    <section class="card hidden" id="cardCalcPanel">
+      <div class="row between" style="margin-bottom: 8px;">
+        <h3 style="font-size: 1rem;">Flip 7 Card Counter &amp; Camera Snapshot</h3>
+        <div class="row">
+          <label class="btn-secondary" style="cursor: pointer; display: inline-block;">
+            📷 Scan Photo
+            <input type="file" accept="image/*" capture="environment" id="cameraInput" class="hidden" />
+          </label>
+          <button class="btn-secondary" id="clearCardsBtn">Clear</button>
+        </div>
+      </div>
+      <p class="note">Tap the cards you flipped this round, then choose a player and round to log the points. (Camera opens your photo preview as a visual reference while you tap cards.)</p>
+
+      <div id="photoPreviewWrap" class="hidden" style="margin: 10px 0;">
+        <img id="photoPreview" alt="Card snapshot preview" style="max-width: 100%; max-height: 200px; border-radius: 8px; border: 1px solid var(--border);" />
+      </div>
+
+      <div class="keypad-grid" id="cardKeypad"></div>
+
+      <div class="row between" style="margin-top: 8px;">
+        <div>
+          <span class="note">Selected cards:</span>
+          <div class="chips" id="selectedCardsChips"></div>
+        </div>
+        <div style="text-align: right;">
+          <div class="note">Calculated Total</div>
+          <div style="font-size: 1.4rem; font-weight: 800; color: var(--total-text);" id="calcTotalDisplay">0</div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top: 10px;">
+        <select id="calcPlayerSelect" style="background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px;"></select>
+        <select id="calcRoundSelect" style="background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px;"></select>
+        <button class="btn-primary" id="applyCardScoreBtn">Log Round Score</button>
+      </div>
+    </section>
+
+    <!-- SCORE TABLE -->
+    <section class="card flush">
       <div class="table-wrap" id="tableWrap"></div>
-    </div>
+    </section>
 
     <footer>
-      Scores save automatically in your browser. Click any player name to rename them.
+      Scores save automatically in your browser (or sync to your room when Firebase is connected). Click any player name to rename them.
     </footer>
   </div>
 
-  <!-- Leaderboard Modal -->
+  <!-- LEADERBOARD MODAL -->
   <div class="modal-backdrop" id="leaderboardModal">
     <div class="modal">
-      <div class="modal-header">
+      <div class="row between">
         <h2>🏆 Leaderboard</h2>
         <button class="btn-secondary" id="closeModalBtn">Close</button>
       </div>
@@ -406,9 +599,16 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "flip7_score_tracker_v1";
+    // =========================================================================
+    // OPTIONAL: Paste your Firebase Realtime Database URL below for live sync
+    // Example: "https://your-project-id-default-rtdb.europe-west1.firebasedatabase.app"
+    // =========================================================================
+    const FIREBASE_DB_URL = "";
 
-    const defaultState = {
+    const SOLO_KEY = "flip7_solo_v2";
+    const LOCAL_ROOM_PREFIX = "flip7_room_";
+
+    const defaultState = () => ({
       target: 200,
       rounds: 3,
       players: [
@@ -416,48 +616,121 @@
         { id: "p2", name: "Player 2", scores: ["", "", ""] },
         { id: "p3", name: "Player 3", scores: ["", "", ""] }
       ]
-    };
+    });
 
-    let state = loadState();
+    let mode = "solo"; // "solo" | "multi"
+    let activeRoom = null;
+    let activeUser = "";
+    let pollTimer = null;
+    let state = loadSolo();
 
-    function loadState() {
+    // Card counter state
+    let pickedCards = [];
+    let multiplier = 1;
+    let flip7Bonus = false;
+    let flatBonuses = [];
+
+    function loadSolo() {
       try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed && Array.isArray(parsed.players) && typeof parsed.rounds === "number") {
-            return parsed;
-          }
+        const raw = localStorage.getItem(SOLO_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.players)) return parsed;
         }
-      } catch (e) {
-        console.warn("Could not load saved state:", e);
-      }
-      return JSON.parse(JSON.stringify(defaultState));
+      } catch (e) {}
+      return defaultState();
+    }
+
+    function hasFirebase() {
+      return typeof FIREBASE_DB_URL === "string" && FIREBASE_DB_URL.trim().startsWith("http");
+    }
+
+    function dbBase() {
+      return FIREBASE_DB_URL.trim().replace(/\/+$/, "");
     }
 
     function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        console.warn("Could not save state:", e);
+      if (mode === "solo" || !activeRoom) {
+        try { localStorage.setItem(SOLO_KEY, JSON.stringify(state)); } catch (e) {}
+        return;
+      }
+      // Save to local room cache
+      try { localStorage.setItem(LOCAL_ROOM_PREFIX + activeRoom, JSON.stringify(state)); } catch (e) {}
+      // Push to Firebase Realtime Database via REST API if configured
+      if (hasFirebase()) {
+        fetch(`${dbBase()}/rooms/${activeRoom}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(state)
+        }).catch(() => {});
       }
     }
 
+    async function fetchRoom(code) {
+      if (hasFirebase()) {
+        try {
+          const res = await fetch(`${dbBase()}/rooms/${code}.json`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && Array.isArray(data.players)) return data;
+          }
+        } catch (e) {}
+      }
+      try {
+        const local = localStorage.getItem(LOCAL_ROOM_PREFIX + code);
+        if (local) return JSON.parse(local);
+      } catch (e) {}
+      return null;
+    }
+
+    function startPolling() {
+      stopPolling();
+      if (!activeRoom || !hasFirebase()) return;
+      pollTimer = setInterval(async () => {
+        const remote = await fetchRoom(activeRoom);
+        if (remote) {
+          state = remote;
+          renderTable();
+          updateCalcSelectors();
+        }
+      }, 2500);
+    }
+
+    function stopPolling() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    function genRoomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "";
+      for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
     function getTotal(player) {
-      return player.scores.reduce((sum, val) => {
-        const num = parseFloat(val);
-        return sum + (Number.isFinite(num) ? num : 0);
+      return (player.scores || []).reduce((sum, v) => {
+        const n = parseFloat(v);
+        return sum + (Number.isFinite(n) ? n : 0);
       }, 0);
     }
 
-    function render() {
-      const targetInput = document.getElementById("targetScore");
-      targetInput.value = state.target;
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
 
+    function renderTable() {
+      document.getElementById("targetScore").value = state.target || 200;
       const wrap = document.getElementById("tableWrap");
 
-      if (state.players.length === 0) {
-        wrap.innerHTML = `<div class="empty-state">No players yet. Click <strong>+ Add Player</strong> to start.</div>`;
+      if (!state.players.length) {
+        wrap.innerHTML = `<div style="padding:28px;text-align:center;color:var(--muted);">No players yet. Click <strong>+ Add Player</strong> to start.</div>`;
         return;
       }
 
@@ -467,49 +740,32 @@
 
       let html = `<table><thead><tr><th>Player</th>`;
       for (let r = 0; r < state.rounds; r++) {
-        html += `<th>
-          <span class="round-header-inner">
-            R${r + 1}
-            ${state.rounds > 1 ? `<button class="icon-btn" title="Remove Round ${r + 1}" onclick="removeRound(${r})">×</button>` : ""}
-          </span>
-        </th>`;
+        html += `<th>R${r + 1} ${state.rounds > 1 ? `<button class="icon-btn" title="Remove round" onclick="removeRound(${r})">×</button>` : ""}</th>`;
       }
       html += `<th>Total</th></tr></thead><tbody>`;
 
-      state.players.forEach((player, pIdx) => {
+      state.players.forEach((p, pIdx) => {
         const total = totals[pIdx];
         const isLeader = hasScores && total === maxScore;
         const pct = Math.min(100, Math.max(0, (total / Math.max(1, state.target)) * 100));
-        const reachedTarget = total >= state.target;
-
-        html += `<tr class="${isLeader ? "leader-row" : ""}">`;
+        html += `<tr class="${isLeader ? "leader-row" :         "")}">`;
         html += `<td>
           <div class="player-cell">
             <span class="crown">${isLeader ? "👑" : ""}</span>
-            <input class="name-input" type="text" value="${escapeHtml(player.name)}"
-              aria-label="Player name"
-              oninput="updateName(${pIdx}, this.value)">
-            <button class="icon-btn" title="Remove ${escapeHtml(player.name)}" onclick="removePlayer(${pIdx})">🗑</button>
+            <input class="name-input" type="text" value="${escapeHtml(p.name)}" oninput="updateName(${pIdx}, this.value)" />
+            <button class="icon-btn" title="Remove player" onclick="removePlayer(${pIdx})">🗑</button>
           </div>
         </td>`;
 
         for (let r = 0; r < state.rounds; r++) {
-          const val = player.scores[r] !== undefined ? player.scores[r] : "";
-          html += `<td>
-            <input class="round-input" type="number" inputmode="numeric" placeholder="0"
-              value="${escapeHtml(String(val))}"
-              aria-label="${escapeHtml(player.name)} Round ${r + 1}"
-              oninput="updateScore(${pIdx}, ${r}, this.value)">
-          </td>`;
+          const val = p.scores && p.scores[r] !== undefined ? p.scores[r] : "";
+          html += `<td><input class="round-input" type="number" inputmode="numeric" placeholder="0" value="${escapeHtml(String(val))}" oninput="updateScore(${pIdx}, ${r}, this.value)" /></td>`;
         }
 
         html += `<td class="total-cell">
           <div id="total-${pIdx}">${total}</div>
-          <div class="progress-bar">
-            <div class="progress-fill ${reachedTarget ? "winner" : ""}" id="bar-${pIdx}" style="width: ${pct}%"></div>
-          </div>
-        </td>`;
-        html += `</tr>`;
+          <div class="progress-bar"><div class="progress-fill ${total >= state.target ? "winner" : ""}" id="bar-${pIdx}" style="width:${pct}%"></div></div>
+        </td></tr>`;
       });
 
       html += `</tbody></table>`;
@@ -521,18 +777,16 @@
       const maxScore = Math.max(...totals, 0);
       const hasScores = maxScore > 0;
       const rows = document.querySelectorAll("tbody tr");
-
-      state.players.forEach((player, pIdx) => {
+      state.players.forEach((p, pIdx) => {
         const total = totals[pIdx];
         const isLeader = hasScores && total === maxScore;
         const pct = Math.min(100, Math.max(0, (total / Math.max(1, state.target)) * 100));
-        const totalEl = document.getElementById(`total-${pIdx}`);
-        const barEl = document.getElementById(`bar-${pIdx}`);
-
-        if (totalEl) totalEl.textContent = total;
-        if (barEl) {
-          barEl.style.width = `${pct}%`;
-          barEl.classList.toggle("winner", total >= state.target);
+        const tEl = document.getElementById(`total-${pIdx}`);
+        const bEl = document.getElementById(`bar-${pIdx}`);
+        if (tEl) tEl.textContent = total;
+        if (bEl) {
+          bEl.style.width = `${pct}%`;
+          bEl.classList.toggle("winner", total >= state.target);
         }
         if (rows[pIdx]) {
           rows[pIdx].classList.toggle("leader-row", isLeader);
@@ -542,39 +796,43 @@
       });
     }
 
-    function updateName(pIdx, value) {
-      state.players[pIdx].name = value;
+    function updateName(pIdx, val) {
+      state.players[pIdx].name = val;
       saveState();
+      updateCalcSelectors();
     }
 
-    function updateScore(pIdx, rIdx, value) {
-      state.players[pIdx].scores[rIdx] = value;
+    function updateScore(pIdx, rIdx, val) {
+      state.players[pIdx].scores[rIdx] = val;
       saveState();
       updateTotalsOnly();
     }
 
-    function addPlayer() {
-      const num = state.players.length + 1;
+    function addPlayer(name) {
+      const label = name || `Player ${state.players.length + 1}`;
       state.players.push({
-        id: "p" + Date.now(),
-        name: `Player ${num}`,
+        id: "p" + Date.now() + Math.random().toString(16).slice(2, 5),
+        name: label,
         scores: Array(state.rounds).fill("")
       });
       saveState();
-      render();
+      renderTable();
+      updateCalcSelectors();
     }
 
     function removePlayer(pIdx) {
       state.players.splice(pIdx, 1);
       saveState();
-      render();
+      renderTable();
+      updateCalcSelectors();
     }
 
     function addRound() {
       state.rounds += 1;
       state.players.forEach(p => p.scores.push(""));
       saveState();
-      render();
+      renderTable();
+      updateCalcSelectors();
     }
 
     function removeRound(rIdx) {
@@ -582,69 +840,235 @@
       state.rounds -= 1;
       state.players.forEach(p => p.scores.splice(rIdx, 1));
       saveState();
-      render();
+      renderTable();
+      updateCalcSelectors();
     }
 
     function resetScores() {
       if (!confirm("Clear all round scores? (Player names will stay.)")) return;
-      state.players.forEach(p => {
-        p.scores = Array(state.rounds).fill("");
-      });
+      state.players.forEach(p => { p.scores = Array(state.rounds).fill(""); });
       saveState();
-      render();
+      renderTable();
     }
 
+    // Mode switching
+    function setMode(newMode) {
+      mode = newMode;
+      document.getElementById("modeSoloBtn").classList.toggle("active", mode === "solo");
+      document.getElementById("modeMultiBtn").classList.toggle("active", mode === "multi");
+      document.getElementById("multiPanel").classList.toggle("hidden", mode !== "multi");
+      updateSyncBadge();
+      if (mode === "solo") {
+        stopPolling();
+        state = loadSolo();
+        renderTable();
+        updateCalcSelectors();
+      }
+    }
+
+    function updateSyncBadge() {
+      const badge = document.getElementById("syncStatus");
+      if (hasFirebase()) {
+        badge.textContent = "Live Firebase Sync";
+        badge.classList.add("live");
+      } else {
+        badge.textContent = "Local fallback (add DB URL for multi-device)";
+        badge.classList.remove("live");
+      }
+    }
+
+    function showActiveLobby(code, username) {
+      activeRoom = code;
+      activeUser = username;
+      document.getElementById("lobbyJoinView").classList.add("hidden");
+      document.getElementById("lobbyActiveView").classList.remove("hidden");
+      document.getElementById("activeRoomCode").textContent = code;
+      document.getElementById("activeUsername").textContent = username;
+
+      const shareUrl = `${location.origin}${location.pathname}?room=${code}`;
+      document.getElementById("shareUrlText").textContent = shareUrl;
+
+      const qrEl = document.getElementById("qrcode");
+      qrEl.innerHTML = "";
+      if (typeof QRCode !== "undefined") {
+        new QRCode(qrEl, { text: shareUrl, width: 132, height: 132 });
+      }
+      startPolling();
+    }
+
+    // Card Counter
+    function initCardKeypad() {
+      const keypad = document.getElementById("cardKeypad");
+      let html = "";
+      for (let i = 0; i <= 12; i++) {
+        html += `<button class="card-btn" onclick="addCard(${i})">${i}</button>`;
+      }
+      [2, 4, 6, 8, 10].forEach(b => {
+        html += `<button class="card-btn bonus" onclick="addFlatBonus(${b})">+${b}</button>`;
+      });
+      html += `<button class="card-btn bonus" onclick="toggleX2()">×2</button>`;
+      html += `<button class="card-btn bonus" onclick="toggleFlip7()">Flip7 (+15)</button>`;
+      keypad.innerHTML = html;
+    }
+
+    function calcCardTotal() {
+      const baseSum = pickedCards.reduce((a, b) => a + b, 0);
+      const bonusSum = flatBonuses.reduce((a, b) => a + b, 0);
+      return baseSum * multiplier + bonusSum + (flip7Bonus ? 15 : 0);
+    }
+
+    function renderCalcState() {
+      const chips = document.getElementById("selectedCardsChips");
+      const parts = [
+        ...pickedCards.map(n => `<span class="chip">${n}</span>`),
+        ...flatBonuses.map(b => `<span class="chip">+${b}</span>`),
+        ...(multiplier === 2 ? [`<span class="chip">×2</span>`] : []),
+        ...(flip7Bonus ? [`<span class="chip">Flip7 (+15)</span>`] : [])
+      ];
+      chips.innerHTML = parts.length ? parts.join("") : `<span class="note">None</span>`;
+      document.getElementById("calcTotalDisplay").textContent = calcCardTotal();
+    }
+
+    function addCard(n) { pickedCards.push(n); renderCalcState(); }
+    function addFlatBonus(b) { flatBonuses.push(b); renderCalcState(); }
+    function toggleX2() { multiplier = multiplier === 1 ? 2 : 1; renderCalcState(); }
+    function toggleFlip7() { flip7Bonus = !flip7Bonus; renderCalcState(); }
+    function clearCards() {
+      pickedCards = [];
+      flatBonuses = [];
+      multiplier = 1;
+      flip7Bonus = false;
+      renderCalcState();
+    }
+
+    function updateCalcSelectors() {
+      const pSel = document.getElementById("calcPlayerSelect");
+      const rSel = document.getElementById("calcRoundSelect");
+      pSel.innerHTML = state.players.map((p, i) => `<option value="${i}">${escapeHtml(p.name)}</option>`).join("");
+      let rHtml = "";
+      for (let r = 0; r < state.rounds; r++) rHtml += `<option value="${r}">Round ${r + 1}</option>`;
+      rSel.innerHTML = rHtml;
+    }
+
+    // Leaderboard modal
     function openLeaderboard() {
       const list = document.getElementById("leaderboardList");
       const ranked = state.players
         .map(p => ({ name: p.name || "Unnamed", total: getTotal(p) }))
         .sort((a, b) => b.total - a.total);
-
-      if (ranked.length === 0) {
-        list.innerHTML = `<li class="leaderboard-item">No players added yet.</li>`;
-      } else {
-        list.innerHTML = ranked
-          .map((p, idx) => `
-            <li class="leaderboard-item ${idx === 0 && p.total > 0 ? "top" : ""}">
-              <span class="rank">${idx === 0 && p.total > 0 ? "👑" : "#" + (idx + 1)}</span>
-              <span class="lb-name">${escapeHtml(p.name)}</span>
+      list.innerHTML = ranked.length
+        ? ranked.map((p, i) => `
+            <li class="leaderboard-item ${i === 0 && p.total > 0 ? "top" : ""}">
+              <span><strong>${i === 0 && p.total > 0 ? "👑" : "#" + (i + 1)}</strong> ${escapeHtml(p.name)}</span>
               <span class="lb-score">${p.total} pts</span>
-            </li>
-          `)
-          .join("");
-      }
-
+            </li>`).join("")
+        : `<li class="leaderboard-item">No players added yet.</li>`;
       document.getElementById("leaderboardModal").classList.add("open");
     }
 
-    function closeLeaderboard() {
-      document.getElementById("leaderboardModal").classList.remove("open");
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    document.getElementById("addPlayerBtn").addEventListener("click", addPlayer);
+    // Wire events
+    document.getElementById("modeSoloBtn").addEventListener("click", () => setMode("solo"));
+    document.getElementById("modeMultiBtn").addEventListener("click", () => setMode("multi"));
+    document.getElementById("addPlayerBtn").addEventListener("click", () => addPlayer());
     document.getElementById("addRoundBtn").addEventListener("click", addRound);
     document.getElementById("resetGameBtn").addEventListener("click", resetScores);
     document.getElementById("leaderboardBtn").addEventListener("click", openLeaderboard);
-    document.getElementById("closeModalBtn").addEventListener("click", closeLeaderboard);
-    document.getElementById("leaderboardModal").addEventListener("click", (e) => {
-      if (e.target.id === "leaderboardModal") closeLeaderboard();
+    document.getElementById("closeModalBtn").addEventListener("click", () => document.getElementById("leaderboardModal").classList.remove("open"));
+    document.getElementById("leaderboardModal").addEventListener("click", e => {
+      if (e.target.id === "leaderboardModal") e.target.classList.remove("open");
     });
-    document.getElementById("targetScore").addEventListener("input", (e) => {
-      const val = parseInt(e.target.value, 10);
-      state.target = Number.isFinite(val) && val > 0 ? val : 200;
+    document.getElementById("targetScore").addEventListener("input", e => {
+      const v = parseInt(e.target.value, 10);
+      state.target = Number.isFinite(v) && v > 0 ? v : 200;
       saveState();
       updateTotalsOnly();
     });
 
-    render();
+    document.getElementById("toggleCalcBtn").addEventListener("click", () => {
+      document.getElementById("cardCalcPanel").classList.toggle("hidden");
+      updateCalcSelectors();
+    });
+    document.getElementById("clearCardsBtn").addEventListener("click", clearCards);
+    document.getElementById("applyCardScoreBtn").addEventListener("click", () => {
+      const pIdx = parseInt(document.getElementById("calcPlayerSelect").value, 10);
+      const rIdx = parseInt(document.getElementById("calcRoundSelect").value, 10);
+      if (!Number.isFinite(pIdx) || !Number.isFinite(rIdx) || !state.players[pIdx]) return;
+      state.players[pIdx].scores[rIdx] = calcCardTotal();
+      saveState();
+      renderTable();
+      clearCards();
+    });
+    document.getElementById("cameraInput").addEventListener("change", e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const img = document.getElementById("photoPreview");
+      img.src = URL.createObjectURL(file);
+      document.getElementById("photoPreviewWrap").classList.remove("hidden");
+    });
+
+    document.getElementById("createRoomBtn").addEventListener("click", () => {
+      const username = document.getElementById("usernameInput").value.trim() || "Host";
+      const code = genRoomCode();
+      state = {
+        target: 200,
+        rounds: 3,
+        players: [{ id: "p" + Date.now(), name: username, scores: ["", "", ""] }]
+      };
+      activeRoom = code;
+      saveState();
+      showActiveLobby(code, username);
+      renderTable();
+      updateCalcSelectors();
+    });
+
+    document.getElementById("joinRoomBtn").addEventListener("click", async () => {
+      const username = document.getElementById("usernameInput").value.trim() || "Player";
+      const code = document.getElementById("joinCodeInput").value.trim().toUpperCase();
+      if (!code) {
+        alert("Please enter a room code.");
+        return;
+      }
+      const existing = await fetchRoom(code);
+      state = existing || { target: 200, rounds: 3, players: [] };
+      if (!state.players.some(p => p.name.toLowerCase() === username.toLowerCase())) {
+        state.players.push({
+          id: "p" + Date.now(),
+          name: username,
+          scores: Array(state.rounds).fill("")
+        });
+      }
+      activeRoom = code;
+      saveState();
+      showActiveLobby(code, username);
+      renderTable();
+      updateCalcSelectors();
+    });
+
+    document.getElementById("copyLinkBtn").addEventListener("click", () => {
+      const url = document.getElementById("shareUrlText").textContent;
+      navigator.clipboard?.writeText(url).then(() => alert("Join link copied!")).catch(() => {});
+    });
+
+    document.getElementById("leaveRoomBtn").addEventListener("click", () => {
+      stopPolling();
+      activeRoom = null;
+      document.getElementById("lobbyActiveView").classList.add("hidden");
+      document.getElementById("lobbyJoinView").classList.remove("hidden");
+    });
+
+    // Init
+    initCardKeypad();
+    renderCalcState();
+    renderTable();
+    updateCalcSelectors();
+
+    // Auto-open multiplayer if ?room=CODE is in the URL
+    const params = new URLSearchParams(location.search);
+    const roomParam = params.get("room");
+    if (roomParam) {
+      setMode("multi");
+      document.getElementById("joinCodeInput").value = roomParam.toUpperCase();
+    }
   </script>
 </body>
 </html>
