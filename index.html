@@ -873,8 +873,6 @@
         <div class="hidden" id="lobbyActiveView">
           <div class="row between">
             <div>
-              <div class="note">Room code</div>
-              <div class="room-code-display" id="activeRoomCode"></div>
               <div class="note">Playing as <strong id="activeUsername"></strong></div>
             </div>
             <button class="btn-danger" id="leaveRoomBtn" type="button">Leave</button>
@@ -886,6 +884,10 @@
             <div class="row between" style="margin-top:8px;">
               <strong>Room invite</strong>
               <button class="btn-secondary" id="closeRoomInviteBtn" type="button" aria-label="Close room invite">× Close</button>
+            </div>
+            <div style="margin-top:8px;">
+              <div class="note">Room code</div>
+              <div class="room-code-display" id="activeRoomCode"></div>
             </div>
             <div class="qr-wrap">
               <div id="qrcode" role="img" aria-label="QR code for room invite"></div>
@@ -1421,6 +1423,7 @@
     }
 
     function addPlayer(name) {
+      if (mode === "multi" && !isRoomHost()) return;
       state.players.push({
         id: "p_" + Date.now() + Math.random().toString(16).slice(2, 5),
         name: name || `Player ${state.players.length + 1}`,
@@ -1625,6 +1628,8 @@
         .join("");
       roundSelect.disabled = false;
       roundSelect.hidden = false;
+      document.getElementById("addPlayerBtn").hidden = nonHostMultiplayer;
+      document.getElementById("addPlayerBtn").disabled = nonHostMultiplayer;
       document.getElementById("addRoundBtn").hidden = nonHostMultiplayer;
       document.getElementById("resetGameBtn").hidden = nonHostMultiplayer;
       const personalNextRound = ownPlayer
