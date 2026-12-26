@@ -843,6 +843,7 @@
     const FIREBASE_DB_URL = "https://flip7-8e0b2-default-rtdb.europe-west1.firebasedatabase.app/";
     const SOLO_KEY = "flip7_solo_v3";
     const LOCAL_ROOM_PREFIX = "flip7_room_";
+    const MY_PLAYER_ID_PREFIX = "flip7_my_id_";
 
     const defaultState = () => ({
       target: 200,
@@ -858,6 +859,7 @@
     let activeRoom = null;
     let activeUser = "";
     let activeUserId = "";
+    let myPlayerId = "";
     let pollTimer = null;
     let roomSavePromise = Promise.resolve(true);
     let stateRevision = 0;
@@ -938,6 +940,45 @@
       }
     }
 
+    function saveMyPlayerId(playerId, roomCode = activeRoom) {
+      myPlayerId = playerId || "";
+      activeUserId = myPlayerId;
+      if (!roomCode || !myPlayerId) return;
+      try {
+        localStorage.setItem(MY_PLAYER_ID_PREFIX + roomCode, myPlayerId);
+      } catch (error) {
+        console.warn("Could not save this room's player ID:", error);
+      }
+    }
+
+    function getMyPlayerId() {
+      if (mode !== "multi" || !activeRoom) return myPlayerId || activeUserId;
+
+      let storedId = "";
+      try {
+        storedId = localStorage.getItem(MY_PLAYER_ID_PREFIX + activeRoom) || "";
+      } catch (error) {
+        console.warn("Could not read this room's player ID:", error);
+      }
+      const savedId = [myPlayerId, activeUserId, storedId].find(id =>
+        id && state.players.some(player => player.id === id)
+      );
+      if (savedId) {
+        if (savedId !== myPlayerId) saveMyPlayerId(savedId);
+        return savedId;
+      }
+
+      const enteredName = activeUser || document.getElementById("usernameInput").value.trim();
+      const matchingPlayer = enteredName && state.players.find(player =>
+        String(player.name || "").toLowerCase() === enteredName.toLowerCase()
+      );
+      if (matchingPlayer) {
+        saveMyPlayerId(matchingPlayer.id);
+        return matchingPlayer.id;
+      }
+      return "";
+    }
+
     async function fetchRoom(code) {
       if (hasFirebase()) {
         try {
@@ -965,7 +1006,21 @@
         if (!saveSucceeded || revision !== stateRevision) return;
         const remote = await fetchRoom(activeRoom);
         if (remote && revision === stateRevision) {
+          ensurePlayerIds();
+          const currentPlayers = state.players;
+          const priorPlayersById = new Map(currentPlayers.map(player => [player.id, player]));
+          const priorPlayersByName = new Map(currentPlayers.map(player => [
+            String(player.name || "").toLowerCase(), player
+          ]));
           state = remote;
+          ensurePlayerIds();
+          state.players.forEach(player => {
+            if (player.scores.length) return;
+            const previous = priorPlayersById.get(player.id) ||
+              priorPlayersByName.get(String(player.name || "").toLowerCase());
+            if (previous && previous.scores.length) player.scores = previous.scores.slice();
+          });
+          getMyPlayerId();
           renderTable();
           updateCalcSelectors();
         }
@@ -989,6 +1044,7 @@
     }
 
     function ensurePlayerIds() {
+      if (!Array.isArray(state.players)) state.players = [];
       state.players.forEach((player, index) => {
         if (!player.id) {
           player.id = "p_" + Date.now() + "_" + index + "_" + Math.random().toString(36).slice(2, 6);
@@ -1007,14 +1063,20 @@
       return Number.isFinite(score) ? String(Math.max(0, score)) : "0";
     }
 
+    function ensurePlayerScoreSlots(player) {
+      player.scores = Array.from({ length: state.rounds }, (_, index) => player.scores[index] ?? "");
+    }
+
     function isRoomHost() {
-      return mode === "multi" && activeRoom && state.hostId === activeUserId;
+      return mode === "multi" && activeRoom && state.hostId === getMyPlayerId();
     }
 
     function setPlayerScore(playerId, roundIndex, rawValue) {
       ensurePlayerIds();
       const player = state.players.find(candidate => candidate.id === playerId);
-      if (!player || (mode === "multi" && !isRoomHost() && player.id !== activeUserId)) return;
+      if (!player || !Number.isInteger(roundIndex) || roundIndex < 0 || roundIndex >= state.rounds) return;
+      if (mode === "multi" && !isRoomHost() && player.id !== getMyPlayerId()) return;
+      ensurePlayerScoreSlots(player);
       player.scores[roundIndex] = sanitizeScore(rawValue);
       saveState();
       updateTotalsOnly();
@@ -1041,7 +1103,7 @@
       const player = state.players.find(candidate => candidate.id === playerId);
       if (!player) return;
       if (!confirm(`Kick "${player.name}" from the room?`)) return;
-      if (playerId === activeUserId) return;
+      if (playerId === getMyPlayerId()) return;
       state.players = state.players.filter(candidate => candidate.id !== playerId);
       saveState();
       renderTable();
@@ -1074,14 +1136,14 @@
         const percent = Math.min(100, Math.max(0, (total / Math.max(1, state.target)) * 100));
         const canModerate = isRoomHost();
         const canEditName = mode === "solo" || canModerate;
-        const canEditScore = mode === "solo" || canModerate || player.id === activeUserId;
+        const canEditScore = mode === "solo" || canModerate || player.id === getMyPlayerId();
         html += `<tr class="${isLeader ? "leader-row" : ""}" data-player-id="${escapeHtml(player.id)}"><td><div class="player-cell">
           <span class="crown">${isLeader ? "👑" : ""}</span>
           <input class="name-input" type="text" value="${escapeHtml(player.name)}" maxlength="24" aria-label="Player name" ${canEditName ? "" : "readonly"} oninput="updateName(${playerIndex}, this.value)" />
           ${mode === "solo"
             ? `<button class="icon-btn" type="button" title="Remove player" onclick="removePlayer(${playerIndex})">🗑</button>`
             : canModerate
-              ? `<span class="host-actions"><button type="button" class="btn-mini" onclick="hostRenamePlayer('${player.id}')">Edit</button>${player.id === activeUserId ? "" : `<button type="button" class="btn-mini danger" onclick="hostKickPlayer('${player.id}')">Kick</button>`}</span>`
+              ? `<span class="host-actions"><button type="button" class="btn-mini" onclick="hostRenamePlayer('${player.id}')">Edit</button>${player.id === getMyPlayerId() ? "" : `<button type="button" class="btn-mini danger" onclick="hostKickPlayer('${player.id}')">Kick</button>`}</span>`
               : ""}
         </div></td>`;
 
@@ -1315,6 +1377,16 @@
       roundSelect.innerHTML = Array.from({ length: state.rounds }, (_, round) =>
         `<option value="${round}">Round ${round + 1}</option>`
       ).join("");
+      const previousRound = Number.parseInt(roundSelect.value, 10);
+      roundSelect.value = Number.isInteger(previousRound) && previousRound >= 0 && previousRound < state.rounds
+        ? String(previousRound)
+        : "0";
+      if (mode === "multi" && !isRoomHost()) {
+        const playerId = getMyPlayerId();
+        if (playerId && state.players.some(player => player.id === playerId)) {
+          playerSelect.value = playerId;
+        }
+      }
     }
 
     function openLeaderboard() {
@@ -1359,12 +1431,22 @@
     document.getElementById("closeCalcBtn").addEventListener("click", () => document.getElementById("cardCalcPanel").classList.add("hidden"));
     document.getElementById("clearCardsBtn").addEventListener("click", clearCards);
     document.getElementById("applyCardScoreBtn").addEventListener("click", () => {
-      const playerId = document.getElementById("calcPlayerSelect").value;
-      const roundIndex = parseInt(document.getElementById("calcRoundSelect").value, 10);
       ensurePlayerIds();
+      const playerId = mode === "multi" && !isRoomHost()
+        ? getMyPlayerId()
+        : document.getElementById("calcPlayerSelect").value;
+      const roundSelect = document.getElementById("calcRoundSelect");
+      let roundIndex = Number.parseInt(roundSelect.value, 10);
+      if (!Number.isInteger(roundIndex) || roundIndex < 0 || roundIndex >= state.rounds) {
+        roundIndex = 0;
+        roundSelect.value = "0";
+      }
       const player = state.players.find(candidate => candidate.id === playerId);
-      if (!player || !Number.isFinite(roundIndex)) return;
-      if (mode === "multi" && !isRoomHost()) return;
+      if (!player || !Number.isInteger(roundIndex) || roundIndex >= state.rounds) {
+        console.warn("Could not log card score: player or round is unavailable.");
+        return;
+      }
+      ensurePlayerScoreSlots(player);
       player.scores[roundIndex] = calcCardTotal();
       saveState();
       renderTable();
@@ -1375,6 +1457,7 @@
       const username = document.getElementById("usernameInput").value.trim() || "Host";
       const code = genRoomCode();
       activeUserId = "p" + Date.now() + Math.random().toString(16).slice(2, 5);
+      myPlayerId = activeUserId;
       state = {
         target: 200,
         rounds: 3,
@@ -1382,6 +1465,7 @@
         players: [{ id: activeUserId, name: username, scores: ["", "", ""] }]
       };
       activeRoom = code;
+      saveMyPlayerId(state.players[0].id, code);
       saveState();
       showActiveLobby(code, username);
       renderTable();
@@ -1399,19 +1483,24 @@
       state = existing || { target: 200, rounds: 3, players: [] };
       ensurePlayerIds();
       if (!state.hostId && state.players[0]) state.hostId = state.players[0].id;
-      let player = state.players.find(candidate => candidate.name.toLowerCase() === username.toLowerCase());
+      let savedPlayerId = "";
+      try {
+        savedPlayerId = localStorage.getItem(MY_PLAYER_ID_PREFIX + code) || "";
+      } catch (error) {
+        console.warn("Could not read this room's player ID:", error);
+      }
+      let player = state.players.find(candidate => candidate.id === savedPlayerId) ||
+        state.players.find(candidate => String(candidate.name || "").toLowerCase() === username.toLowerCase());
       if (!player) {
-        activeUserId = "p" + Date.now() + Math.random().toString(16).slice(2, 5);
         player = {
-          id: activeUserId,
+          id: "p" + Date.now() + Math.random().toString(16).slice(2, 5),
           name: username,
           scores: Array(state.rounds).fill("")
         };
         state.players.push(player);
-      } else {
-        activeUserId = player.id;
       }
       activeRoom = code;
+      saveMyPlayerId(player.id, code);
       saveState();
       showActiveLobby(code, username);
       renderTable();
@@ -1432,6 +1521,7 @@
       activeRoom = null;
       activeUser = "";
       activeUserId = "";
+      myPlayerId = "";
       document.getElementById("lobbyActiveView").classList.add("hidden");
       document.getElementById("lobbyJoinView").classList.remove("hidden");
       state = loadSolo();
