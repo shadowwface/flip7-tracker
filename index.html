@@ -566,6 +566,7 @@
     }
 
     .modal {
+      position: relative;
       width: 100%;
       max-width: 440px;
       max-height: calc(100vh - 32px);
@@ -574,6 +575,18 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
+    }
+
+    .modal.win-modal {
+      max-width: 360px;
+      padding: 16px;
+    }
+
+    .win-message {
+      margin-top: 4px;
+      color: var(--success);
+      font-size: 0.84rem;
+      font-weight: 750;
     }
 
     .leaderboard-list {
@@ -604,6 +617,30 @@
       font-weight: 850;
     }
 
+    .confetti-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 81;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .confetti-piece {
+      position: absolute;
+      width: 8px;
+      height: 12px;
+      border-radius: 2px;
+      background: var(--confetti-color);
+      animation: confetti-burst 1.5s cubic-bezier(0.16, 0.62, 0.42, 1) forwards;
+    }
+
+    @keyframes confetti-burst {
+      to {
+        opacity: 0;
+        transform: translate(var(--confetti-x), var(--confetti-y)) rotate(var(--confetti-rotation));
+      }
+    }
+
     .hidden {
       display: none !important;
     }
@@ -617,6 +654,19 @@
     footer {
       margin-top: 18px;
       text-align: center;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+
+      .confetti-layer {
+        display: none;
+      }
     }
 
     @media (max-width: 768px) {
@@ -830,14 +880,20 @@
   </div>
 
   <div class="modal-backdrop" id="leaderboardModal">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="leaderboardTitle">
+    <div class="modal" id="leaderboardCard" role="dialog" aria-modal="true" aria-labelledby="leaderboardTitle">
       <div class="row between">
         <h2 id="leaderboardTitle">🏆 Leaderboard</h2>
         <button class="btn-secondary" id="closeModalBtn" type="button">Close</button>
       </div>
+      <p class="win-message hidden" id="winMessage">Round complete — congratulations!</p>
       <ul class="leaderboard-list" id="leaderboardList"></ul>
+      <div class="row between hidden" id="winActions" style="margin-top:12px;">
+        <span class="note">Ready for another game?</span>
+        <button class="btn-primary" id="newGameBtn" type="button">New Game</button>
+      </div>
     </div>
   </div>
+  <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
 
   <script>
     const FIREBASE_DB_URL = "https://flip7-8e0b2-default-rtdb.europe-west1.firebasedatabase.app/";
@@ -863,6 +919,7 @@
     let pollTimer = null;
     let roomSavePromise = Promise.resolve(true);
     let stateRevision = 0;
+    let winLeaderboardShown = false;
     let state = loadSolo();
 
     const selectedNumbers = new Set();
@@ -976,7 +1033,7 @@
         saveMyPlayerId(matchingPlayer.id);
         return matchingPlayer.id;
       }
-      return "";
+      return savedId || "";
     }
 
     async function fetchRoom(code) {
@@ -1001,6 +1058,7 @@
       stopPolling();
       if (!activeRoom || !hasFirebase()) return;
       pollTimer = setInterval(async () => {
+        if (document.activeElement?.classList.contains("round-input")) return;
         const revision = stateRevision;
         const saveSucceeded = await roomSavePromise;
         if (!saveSucceeded || revision !== stateRevision) return;
@@ -1023,6 +1081,7 @@
           getMyPlayerId();
           renderTable();
           updateCalcSelectors();
+          checkCompletedRoundWin();
         }
       }, 2500);
     }
@@ -1067,6 +1126,13 @@
       player.scores = Array.from({ length: state.rounds }, (_, index) => player.scores[index] ?? "");
     }
 
+    function sanitizeAllPlayerScores() {
+      state.players.forEach(player => {
+        ensurePlayerScoreSlots(player);
+        player.scores = player.scores.map(sanitizeScore);
+      });
+    }
+
     function isRoomHost() {
       return mode === "multi" && activeRoom && state.hostId === getMyPlayerId();
     }
@@ -1078,6 +1144,7 @@
       if (mode === "multi" && !isRoomHost() && player.id !== getMyPlayerId()) return;
       ensurePlayerScoreSlots(player);
       player.scores[roundIndex] = sanitizeScore(rawValue);
+      sanitizeAllPlayerScores();
       saveState();
       updateTotalsOnly();
     }
@@ -1136,7 +1203,7 @@
         const percent = Math.min(100, Math.max(0, (total / Math.max(1, state.target)) * 100));
         const canModerate = isRoomHost();
         const canEditName = mode === "solo" || canModerate;
-        const canEditScore = mode === "solo" || canModerate || player.id === getMyPlayerId();
+        const canEditScore = mode !== "multi" || canModerate || player.id === getMyPlayerId();
         html += `<tr class="${isLeader ? "leader-row" : ""}" data-player-id="${escapeHtml(player.id)}"><td><div class="player-cell">
           <span class="crown">${isLeader ? "👑" : ""}</span>
           <input class="name-input" type="text" value="${escapeHtml(player.name)}" maxlength="24" aria-label="Player name" ${canEditName ? "" : "readonly"} oninput="updateName(${playerIndex}, this.value)" />
@@ -1149,7 +1216,7 @@
 
         for (let round = 0; round < state.rounds; round++) {
           const value = player.scores?.[round] ?? "";
-          html += `<td><input class="round-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="${escapeHtml(String(value))}" aria-label="Round ${round + 1} score for ${escapeHtml(player.name)}" ${canEditScore ? "" : "readonly"} oninput="this.value = sanitizeScore(this.value); updateScore(this.closest('tr').dataset.playerId, ${round}, this.value)" /></td>`;
+          html += `<td><input class="round-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="${escapeHtml(String(value))}" aria-label="Round ${round + 1} score for ${escapeHtml(player.name)}" ${!canEditScore ? "readonly" : ""} oninput="this.value = sanitizeScore(this.value); updateScore(this.closest('tr').dataset.playerId, ${round}, this.value)" onblur="checkRoundWin(${round})" /></td>`;
         }
 
         html += `<td class="total-cell"><div id="total-${playerIndex}">${total}</div><div class="progress-bar"><div class="progress-fill ${total >= state.target ? "winner" : ""}" id="bar-${playerIndex}" style="width:${percent}%"></div></div></td></tr>`;
@@ -1196,7 +1263,7 @@
 
     function addPlayer(name) {
       state.players.push({
-        id: "p" + Date.now() + Math.random().toString(16).slice(2, 5),
+        id: "p_" + Date.now() + Math.random().toString(16).slice(2, 5),
         name: name || `Player ${state.players.length + 1}`,
         scores: Array(state.rounds).fill("")
       });
@@ -1229,11 +1296,13 @@
       updateCalcSelectors();
     }
 
-    function resetScores() {
-      if (!window.confirm("Clear all round scores? Player names will stay.")) return;
+    function resetScores({ skipConfirmation = false } = {}) {
+      if (!skipConfirmation && !window.confirm("Clear all round scores? Player names will stay.")) return;
       state.players.forEach(player => {
         player.scores = Array(state.rounds).fill("");
       });
+      winLeaderboardShown = false;
+      closeLeaderboard();
       saveState();
       renderTable();
     }
@@ -1370,7 +1439,12 @@
       playerSelect.innerHTML = state.players
         .map(player => `<option value="${escapeHtml(player.id)}">${escapeHtml(player.name)}</option>`)
         .join("");
-      if (previousPlayerId && state.players.some(player => player.id === previousPlayerId)) {
+      const nonHostMultiplayer = mode === "multi" && !isRoomHost();
+      playerSelect.disabled = nonHostMultiplayer;
+      const myPlayerId = nonHostMultiplayer ? getMyPlayerId() : "";
+      if (nonHostMultiplayer && myPlayerId && state.players.some(player => player.id === myPlayerId)) {
+        playerSelect.value = myPlayerId;
+      } else if (previousPlayerId && state.players.some(player => player.id === previousPlayerId)) {
         playerSelect.value = previousPlayerId;
       }
 
@@ -1381,29 +1455,100 @@
       roundSelect.value = Number.isInteger(previousRound) && previousRound >= 0 && previousRound < state.rounds
         ? String(previousRound)
         : "0";
-      if (mode === "multi" && !isRoomHost()) {
-        const playerId = getMyPlayerId();
-        if (playerId && state.players.some(player => player.id === playerId)) {
-          playerSelect.value = playerId;
-        }
-      }
     }
 
-    function openLeaderboard() {
+    function renderLeaderboard() {
       const ranked = state.players
         .map(player => ({ name: player.name || "Unnamed", total: getTotal(player) }))
         .sort((a, b) => b.total - a.total);
 
       document.getElementById("leaderboardList").innerHTML = ranked.length
         ? ranked.map((player, index) =>
-            `<li class="leaderboard-item ${index === 0 && player.total > 0 ? "top" : ""}">
-              <span><strong>${index === 0 && player.total > 0 ? "👑" : "#" + (index + 1)}</strong> ${escapeHtml(player.name)}</span>
+            `<li class="leaderboard-item ${index === 0 ? "top" : ""}" data-leaderboard-rank="${index}">
+              <span><strong>${index === 0 ? "👑 #1" : "#" + (index + 1)}</strong> ${escapeHtml(player.name)}</span>
               <span class="lb-score">${player.total} pts</span>
             </li>`
           ).join("")
         : `<li class="leaderboard-item">No players added yet.</li>`;
+    }
 
+    function closeLeaderboard() {
+      document.getElementById("leaderboardModal").classList.remove("open");
+      document.getElementById("leaderboardCard").classList.remove("win-modal");
+      document.getElementById("winMessage").classList.add("hidden");
+      document.getElementById("winActions").classList.add("hidden");
+      document.getElementById("confettiLayer").replaceChildren();
+    }
+
+    function openLeaderboard() {
+      renderLeaderboard();
+      document.getElementById("leaderboardTitle").textContent = "🏆 Leaderboard";
+      document.getElementById("leaderboardCard").classList.remove("win-modal");
+      document.getElementById("winMessage").classList.add("hidden");
+      document.getElementById("winActions").classList.add("hidden");
       document.getElementById("leaderboardModal").classList.add("open");
+    }
+
+    function showWinLeaderboard() {
+      renderLeaderboard();
+      document.getElementById("leaderboardTitle").textContent = "🏆 Round Complete!";
+      document.getElementById("leaderboardCard").classList.add("win-modal");
+      document.getElementById("winMessage").classList.remove("hidden");
+      document.getElementById("winActions").classList.remove("hidden");
+      document.getElementById("leaderboardModal").classList.add("open");
+      requestAnimationFrame(burstConfetti);
+    }
+
+    function burstConfetti() {
+      const layer = document.getElementById("confettiLayer");
+      const leader = document.querySelector('[data-leaderboard-rank="0"]');
+      if (!leader || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+      layer.replaceChildren();
+      const bounds = leader.getBoundingClientRect();
+      const originX = bounds.left + bounds.width / 2;
+      const originY = bounds.top + bounds.height / 2;
+      const colors = ["#d19aaa", "#f3e8c8", "#6ee7b7", "#8db4f0", "#f09595"];
+      for (let index = 0; index < 48; index++) {
+        const angle = (Math.random() * 150 + 15) * Math.PI / 180;
+        const distance = 80 + Math.random() * 180;
+        const particle = document.createElement("span");
+        particle.className = "confetti-piece";
+        particle.style.left = `${originX}px`;
+        particle.style.top = `${originY}px`;
+        particle.style.setProperty("--confetti-color", colors[index % colors.length]);
+        particle.style.setProperty("--confetti-x", `${Math.cos(angle) * distance}px`);
+        particle.style.setProperty("--confetti-y", `${Math.sin(angle) * distance + 90}px`);
+        particle.style.setProperty("--confetti-rotation", `${Math.random() * 900 - 450}deg`);
+        layer.append(particle);
+        particle.addEventListener("animationend", () => particle.remove(), { once: true });
+      }
+    }
+
+    function checkRoundWin(roundIndex) {
+      if (winLeaderboardShown || !Number.isInteger(roundIndex) || !state.players.length) return;
+      const roundLocked = state.players.every(player =>
+        player.scores?.[roundIndex] !== undefined &&
+        player.scores[roundIndex] !== null &&
+        String(player.scores[roundIndex]).trim() !== ""
+      );
+      if (!roundLocked) return;
+
+      const configuredTarget = Number(state.target);
+      const winningTarget = Number.isFinite(configuredTarget) && configuredTarget >= 200
+        ? configuredTarget
+        : 200;
+      if (!state.players.some(player => getTotal(player) >= winningTarget)) return;
+
+      winLeaderboardShown = true;
+      showWinLeaderboard();
+    }
+
+    function checkCompletedRoundWin() {
+      for (let roundIndex = 0; roundIndex < state.rounds; roundIndex++) {
+        checkRoundWin(roundIndex);
+        if (winLeaderboardShown) return;
+      }
     }
 
     document.getElementById("modeSoloBtn").addEventListener("click", () => setMode("solo"));
@@ -1412,10 +1557,11 @@
     document.getElementById("addRoundBtn").addEventListener("click", addRound);
     document.getElementById("resetGameBtn").addEventListener("click", resetScores);
     document.getElementById("leaderboardBtn").addEventListener("click", openLeaderboard);
-    document.getElementById("closeModalBtn").addEventListener("click", () => document.getElementById("leaderboardModal").classList.remove("open"));
+    document.getElementById("closeModalBtn").addEventListener("click", closeLeaderboard);
     document.getElementById("leaderboardModal").addEventListener("click", event => {
-      if (event.target.id === "leaderboardModal") event.target.classList.remove("open");
+      if (event.target.id === "leaderboardModal") closeLeaderboard();
     });
+    document.getElementById("newGameBtn").addEventListener("click", () => resetScores({ skipConfirmation: true }));
 
     document.getElementById("targetScore").addEventListener("input", event => {
       const value = parseInt(event.target.value, 10);
@@ -1448,15 +1594,18 @@
       }
       ensurePlayerScoreSlots(player);
       player.scores[roundIndex] = calcCardTotal();
+      sanitizeAllPlayerScores();
       saveState();
-      renderTable();
+      updateTotalsOnly();
+      checkRoundWin(roundIndex);
       clearCards();
     });
 
     document.getElementById("createRoomBtn").addEventListener("click", () => {
       const username = document.getElementById("usernameInput").value.trim() || "Host";
       const code = genRoomCode();
-      activeUserId = "p" + Date.now() + Math.random().toString(16).slice(2, 5);
+      winLeaderboardShown = false;
+      activeUserId = "p_" + Date.now() + Math.random().toString(16).slice(2, 5);
       myPlayerId = activeUserId;
       state = {
         target: 200,
@@ -1481,6 +1630,7 @@
       }
       const existing = await fetchRoom(code);
       state = existing || { target: 200, rounds: 3, players: [] };
+      winLeaderboardShown = false;
       ensurePlayerIds();
       if (!state.hostId && state.players[0]) state.hostId = state.players[0].id;
       let savedPlayerId = "";
@@ -1493,7 +1643,7 @@
         state.players.find(candidate => String(candidate.name || "").toLowerCase() === username.toLowerCase());
       if (!player) {
         player = {
-          id: "p" + Date.now() + Math.random().toString(16).slice(2, 5),
+          id: "p_" + Date.now() + Math.random().toString(16).slice(2, 5),
           name: username,
           scores: Array(state.rounds).fill("")
         };
