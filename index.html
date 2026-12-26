@@ -693,6 +693,45 @@
       .flip-card {
         height: 68px;
       }
+      /* Hide up/down spinner arrows on score inputs */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+<input
+  type="text"
+  inputmode="numeric"
+  pattern="[0-9]*"
+  value="${p.scores[r] ?? ''}"
+  ${isHost ? "" : "readonly"}
+  onchange="setPlayerScore('${p.id}', ${r}, this.value)"
+  oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+/>
+
+/* Host moderation buttons (Rename / Kick) */
+.host-actions {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 6px;
+}
+.btn-mini {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.btn-mini:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.btn-mini.danger:hover {
+  color: #ffb4b4;
+  border-color: #e06c75;
+}
     }
   </style>
 </head>
@@ -935,7 +974,63 @@
       }
       return code;
     }
+// Track who is host in multiplayer (set to true when creating a room)
+let isHost = true;
 
+// Ensure every player has a unique ID (prevents points going to host at index 0)
+function ensurePlayerIds() {
+  state.players.forEach((p, idx) => {
+    if (!p.id) {
+      p.id = "p_" + Date.now() + "_" + idx + "_" + Math.random().toString(36).slice(2, 6);
+    }
+    if (!Array.isArray(p.scores)) p.scores = [];
+  });
+}
+
+// Clamp score so it can NEVER go below 0
+function sanitizeScore(val) {
+  const num = parseInt(String(val).replace(/[^0-9]/g, ""), 10);
+  if (isNaN(num) || num < 0) return 0;
+  return num;
+}
+
+// Host check: update any player's score by playerId
+function setPlayerScore(playerId, roundIndex, rawValue) {
+  ensurePlayerIds();
+  const player = state.players.find(p => p.id === playerId);
+  if (!player) return;
+  const cleanScore = sanitizeScore(rawValue);
+  player.scores[roundIndex] = cleanScore;
+  if (typeof saveState === "function") saveState();
+  if (typeof render === "function") render();
+}
+
+// Host-only: Rename player (to fix NSFW / offensive nicknames)
+function hostRenamePlayer(playerId) {
+  if (!isHost) return;
+  ensurePlayerIds();
+  const player = state.players.find(p => p.id === playerId);
+  if (!player) return;
+  const nextName = prompt("Enter a new nickname for this player:", player.name);
+  if (nextName === null) return;
+  const cleaned = nextName.trim().slice(0, 20);
+  if (!cleaned) return;
+  player.name = cleaned;
+  if (typeof saveState === "function") saveState();
+  if (typeof render === "function") render();
+}
+
+// Host-only: Kick player from the room
+function hostKickPlayer(playerId) {
+  if (!isHost) return;
+  ensurePlayerIds();
+  const player = state.players.find(p => p.id === playerId);
+  if (!player) return;
+  if (!confirm(`Kick "${player.name}" from the room?`)) return;
+  state.players = state.players.filter(p => p.id !== playerId);
+  if (typeof saveState === "function") saveState();
+  if (typeof render === "function") render();
+}
     function renderTable() {
       document.getElementById("targetScore").value = state.target || 200;
       const wrap = document.getElementById("tableWrap");
@@ -1182,15 +1277,27 @@
     }
 
     function updateCalcSelectors() {
-      const playerSelect = document.getElementById("calcPlayerSelect");
-      const roundSelect = document.getElementById("calcRoundSelect");
-      playerSelect.innerHTML = state.players.map((player, index) =>
-        `<option value="${index}">${escapeHtml(player.name)}</option>`
-      ).join("");
-      roundSelect.innerHTML = Array.from({ length: state.rounds }, (_, round) =>
-        `<option value="${round}">Round ${round + 1}</option>`
-      ).join("");
-    }
+  ensurePlayerIds();
+  const pSel = document.getElementById("calcPlayerSelect");
+  const rSel = document.getElementById("calcRoundSelect");
+  if (!pSel || !rSel) return;
+
+  const previousId = pSel.value;
+  pSel.innerHTML = state.players
+    .map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`)
+    .join("");
+
+  // Keep the user's selected player highlighted after updates
+  if (previousId && state.players.some(p => p.id === previousId)) {
+    pSel.value = previousId;
+  }
+
+  let rHtml = "";
+  for (let r = 0; r < state.rounds; r++) {
+    rHtml += `<option value="${r}">Round ${r + 1}</option>`;
+  }
+  rSel.innerHTML = rHtml;
+}
 
     function openLeaderboard() {
       const ranked = state.players
@@ -1310,6 +1417,12 @@
       setMode("multi");
       document.getElementById("joinCodeInput").value = roomParam.toUpperCase();
     }
+    ${isHost ? `
+  <span class="host-actions">
+    <button type="button" class="btn-mini" onclick="hostRenamePlayer('${p.id}')">Edit</button>
+    <button type="button" class="btn-mini danger" onclick="hostKickPlayer('${p.id}')">Kick</button>
+  </span>
+` : ""}
   </script>
 </body>
 </html>
