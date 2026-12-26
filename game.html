@@ -7,28 +7,28 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
+      color-scheme: dark;
       --teal: #2BA8A2;
       --teal-dark: #1E8C86;
       --teal-light: #3CC4BD;
-      --cream: #FFF8E7;
+      --cream: #1e293b;
       --gold: #FFD23F;
       --coral: #EF6C4A;
       --sky: #5DADE2;
-      --ink: #183D3D;
-      --paper: #F5EBC8;
-      --shadow: rgba(24, 61, 61, .22);
+      --ink: #f8fafc;
+      --paper: #334155;
+      --shadow: rgba(0, 0, 0, .35);
+      --surface: #111827;
+      --table: #1e293b;
+      --muted: #cbd5e1;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
       color: var(--ink);
-      font-family: Georgia, "Times New Roman", serif;
-      background:
-        radial-gradient(circle at 20% 20%, rgba(255,255,255,.09) 0 2px, transparent 3px),
-        radial-gradient(circle at 80% 70%, rgba(255,255,255,.07) 0 2px, transparent 3px),
-        linear-gradient(135deg, var(--teal-dark), var(--teal));
-      background-size: 28px 28px, 34px 34px, auto;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: radial-gradient(ellipse at top, #1e293b 0, #111827 48%, #0f172a 100%);
     }
     button, input, select { font: inherit; }
     button { cursor: pointer; }
@@ -45,48 +45,48 @@
       margin: 0;
       font-size: clamp(28px, 5vw, 44px);
       letter-spacing: 2px;
-      text-shadow: 3px 3px 0 var(--teal-dark);
+      text-shadow: 0 3px 18px rgba(43,168,162,.45);
     }
     .back-link {
       color: var(--ink);
-      background: var(--cream);
-      border: 3px solid var(--ink);
+      background: #334155;
+      border: 1px solid #64748b;
       border-radius: 999px;
-      box-shadow: 0 4px 0 var(--ink);
+      box-shadow: 0 3px 12px rgba(0,0,0,.24);
       padding: 9px 13px;
       font-weight: 900;
       text-decoration: none;
       white-space: nowrap;
     }
     .panel {
-      background: var(--cream);
-      border: 4px solid var(--ink);
-      border-radius: 18px;
-      box-shadow: 0 8px 0 rgba(24,61,61,.55), 0 16px 30px var(--shadow);
+      background: var(--table);
+      border: 1px solid #475569;
+      border-radius: 16px;
+      box-shadow: 0 14px 34px var(--shadow);
       padding: 16px;
       margin-bottom: 18px;
     }
     .mode-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .mode-tab, .primary, .secondary, .danger {
-      border: 3px solid var(--ink);
-      border-radius: 12px;
+      border: 1px solid #64748b;
+      border-radius: 10px;
       min-height: 44px;
       padding: 9px 12px;
       font-weight: 900;
     }
-    .mode-tab, .secondary { background: var(--cream); color: var(--ink); }
-    .mode-tab.active { background: var(--gold); box-shadow: inset 0 -4px 0 rgba(239,108,74,.35); }
-    .primary { background: var(--teal); color: white; }
+    .mode-tab, .secondary { background: #334155; color: var(--ink); }
+    .mode-tab.active { background: #164e63; border-color: var(--teal-light); box-shadow: 0 0 0 2px rgba(60,196,189,.18); }
+    .primary { background: var(--teal-dark); color: white; }
     .primary:disabled, .secondary:disabled, .danger:disabled, button:disabled {
       opacity: .48; cursor: not-allowed;
     }
-    .danger { background: var(--coral); color: white; }
+    .danger { background: #b93828; color: white; }
     .setup-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
     .field { display: grid; gap: 5px; font-weight: 900; }
     input, select {
-      border: 3px solid var(--ink);
+      border: 1px solid #64748b;
       border-radius: 10px;
-      background: white;
+      background: #0f172a;
       min-height: 42px;
       padding: 8px 10px;
       color: var(--ink);
@@ -99,48 +99,52 @@
       gap: 10px; margin-bottom: 12px;
     }
     .round-badge {
-      background: var(--gold); border: 3px solid var(--ink); border-radius: 999px;
+      background: #334155; border: 1px solid #64748b; border-radius: 999px;
       padding: 7px 12px; font-weight: 900;
     }
     .player-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
     .player-board {
       position: relative;
-      background: rgba(255,248,231,.96);
-      border: 4px solid var(--ink);
+      background: #111827;
+      border: 1px solid #475569;
       border-radius: 16px;
       padding: 12px;
       min-height: 210px;
-      box-shadow: 0 6px 0 rgba(24,61,61,.38);
+      box-shadow: 0 8px 20px rgba(0,0,0,.26);
       transition: transform .18s, box-shadow .18s;
     }
     .player-board.active {
       border-color: var(--gold);
-      box-shadow: 0 0 0 4px var(--gold), 0 8px 0 var(--ink), 0 0 24px rgba(255,210,63,.85);
+      box-shadow: 0 0 0 2px var(--gold), 0 0 24px rgba(255,210,63,.28);
       transform: translateY(-3px);
     }
     .player-board.bust { border-color: var(--coral); }
     .player-name { display: flex; justify-content: space-between; gap: 8px; font-weight: 900; }
-    .player-score { font-size: 24px; color: var(--teal-dark); }
+    .player-score { font-size: 24px; color: var(--teal-light); }
     .status-row { display: flex; flex-wrap: wrap; gap: 5px; min-height: 24px; margin: 7px 0; }
     .badge {
-      border: 2px solid var(--ink); border-radius: 999px; padding: 3px 7px;
-      background: var(--paper); font-size: 12px; font-weight: 900;
+      border: 1px solid #64748b; border-radius: 999px; padding: 4px 8px;
+      background: #334155; color: #f8fafc; font-size: 12px; font-weight: 800;
     }
     .badge.bust { background: var(--coral); color: white; }
-    .badge.freeze { background: var(--sky); }
-    .badge.stay { background: var(--gold); }
-    .badge.shield { background: var(--sky); }
-    .badge.flip7 { background: var(--gold); }
+    .badge.freeze { background: var(--sky); color: #082f49; }
+    .badge.stay { background: var(--gold); color: #1e293b; }
+    .badge.shield { background: #047857; border-color: #34d399; }
+    .badge.flip7 { background: var(--gold); color: #1e293b; }
+    .badge.host-badge { background: #d97706; border-color: #fbbf24; color: #111827; letter-spacing: .08em; }
+    .kick-button { margin-top: 8px; padding: 5px 10px; min-height: 34px; }
+    .online-notice { margin-top: 10px; color: #fecaca; font-weight: 800; }
     .player-cards { display: flex; align-items: end; flex-wrap: wrap; gap: 6px; min-height: 78px; }
     .card {
       position: relative;
       width: 54px;
       height: 76px;
       flex: 0 0 54px;
-      border: 3px solid var(--ink);
+      border: 2px solid #0f172a;
       border-radius: 10px;
-      background: var(--cream);
-      box-shadow: 2px 4px 0 rgba(24,61,61,.25);
+      background: #f8fafc;
+      color: #0f172a;
+      box-shadow: 0 5px 14px rgba(0,0,0,.38);
       display: grid;
       place-items: center;
       overflow: hidden;
@@ -160,11 +164,11 @@
       font-size: 11px;
     }
     .card .face { position: relative; z-index: 2; font-size: 23px; }
-    .card.modifier { background: var(--gold); }
+    .card.modifier { background: var(--gold); color: #1e293b; }
     .card.modifier.x2 { background: var(--coral); color: white; }
-    .card.freeze { background: var(--sky); color: white; }
-    .card.flipthree { background: var(--coral); color: white; }
-    .card.secondchance { background: var(--cream); color: var(--teal-dark); }
+    .card.freeze { background: var(--sky); color: #082f49; }
+    .card.flipthree { background: var(--coral); color: #fff; }
+    .card.secondchance { background: #047857; color: white; }
     .card.secondchance .face { font-size: 25px; }
     @keyframes flipIn {
       0% { transform: perspective(300px) rotateY(90deg) scale(.75); opacity: 0; }
@@ -176,9 +180,10 @@
       gap: 10px;
       margin-top: 12px;
     }
-    .controls button { min-height: 58px; font-size: 18px; }
-    .hit { background: var(--gold); }
-    .stay { background: var(--teal); color: white; }
+    .hit { background: #ef4444; color: white; border-color: #fca5a5; }
+    .stay { background: #047857; color: white; border-color: #34d399; }
+    .controls button { min-height: 68px; font-size: 22px; letter-spacing: 1px; }
+    .controls button:disabled { filter: grayscale(.6); opacity: .35; box-shadow: none; }
     .action-picker {
       display: grid;
       grid-template-columns: minmax(0,1fr) auto;
@@ -186,7 +191,7 @@
       align-items: end;
       margin-top: 10px;
       padding: 10px;
-      border: 3px dashed var(--coral);
+      border: 1px dashed var(--coral);
       border-radius: 12px;
     }
     .action-picker .targets { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -194,8 +199,8 @@
     .log {
       max-height: 150px;
       overflow: auto;
-      background: rgba(255,248,231,.78);
-      border: 3px solid var(--ink);
+      background: #111827;
+      border: 1px solid #475569;
       border-radius: 12px;
       padding: 8px 10px;
       font-family: Arial, sans-serif;
@@ -204,30 +209,30 @@
     .log div { padding: 3px 0; border-bottom: 1px solid rgba(24,61,61,.12); }
     .room-layout { display: grid; grid-template-columns: 1fr 1.2fr; gap: 12px; }
     .invite-panel { position: relative; }
-    .room-code { font-size: 30px; letter-spacing: 5px; color: var(--teal-dark); font-weight: 900; }
+    .room-code { font-size: 30px; letter-spacing: 5px; color: var(--teal-light); font-weight: 900; }
     .invite-row { display: grid; grid-template-columns: 132px 1fr; gap: 10px; align-items: center; }
-    #qrcode { width: 132px; height: 132px; border: 3px solid var(--ink); background: white; }
+    #qrcode { width: 132px; height: 132px; border: 1px solid #64748b; background: white; }
     #qrcode img, #qrcode canvas { display: block; }
     .share-url { word-break: break-all; font-family: Arial, sans-serif; font-size: 12px; }
     .modal-backdrop {
       position: fixed; inset: 0; z-index: 50;
       display: none; place-items: center;
-      background: rgba(24,61,61,.72);
+      background: rgba(2,6,23,.82);
       padding: 18px;
     }
     .modal-backdrop.open { display: grid; }
     .modal {
       width: min(520px, 100%);
-      background: var(--cream);
-      border: 5px solid var(--ink);
+      background: #1e293b;
+      border: 1px solid #64748b;
       border-radius: 18px;
-      box-shadow: 0 10px 0 var(--ink);
+      box-shadow: 0 18px 50px rgba(0,0,0,.55);
       padding: 18px;
     }
     .leaderboard { list-style: none; padding: 0; margin: 12px 0; }
     .leaderboard li {
       display: flex; justify-content: space-between;
-      border-bottom: 2px solid rgba(24,61,61,.15);
+      border-bottom: 1px solid #475569;
       padding: 9px 4px; font-weight: 900;
     }
     .confetti {
@@ -284,8 +289,8 @@
         </div>
         <div class="player-grid" id="playerGrid"></div>
         <div class="controls" id="turnControls">
-          <button class="primary hit" id="hitBtn" type="button">Hit — Flip Card</button>
-          <button class="primary stay" id="stayBtn" type="button">Stay — Bank Points</button>
+          <button class="primary hit" id="hitBtn" type="button" title="Draw one card">HIT</button>
+          <button class="primary stay" id="stayBtn" type="button" title="Lock in your round points">STAY</button>
         </div>
         <div class="action-picker hidden" id="actionPicker">
           <div>
@@ -303,7 +308,7 @@
       <h2 id="gameModalTitle">Game Over</h2>
       <ol class="leaderboard" id="winnerList"></ol>
       <button class="primary" id="closeModalBtn" type="button">Close</button>
-      <button class="secondary" id="playAgainBtn" type="button">Play Again</button>
+      <button class="secondary" id="playAgainBtn" type="button">New Game</button>
     </div>
   </div>
 
@@ -311,6 +316,7 @@
     const FIREBASE_DB_URL = "https://flip7-8e0b2-default-rtdb.europe-west1.firebasedatabase.app/";
     const LOCAL_GAME_PREFIX = "flip7_game_room_";
     const MY_GAME_ID_PREFIX = "flip7_game_my_id_";
+    const HOST_ID_PREFIX = "flip7_game_host_id_";
 
     let selectedMode = "bots";
     let activeRoom = null;
@@ -318,7 +324,9 @@
     let activeUserName = "";
     let pollTimer = null;
     let botTimer = null;
+    let onlineSaveQueue = Promise.resolve(true);
     let inviteOpen = true;
+    let victoryShown = false;
     let game = makeEmptyGame();
 
     function makeEmptyGame() {
@@ -340,6 +348,12 @@
 
     function dbBase() {
       return FIREBASE_DB_URL.replace(/\/+$/, "");
+    }
+    function normalizeRoomCode(code) {
+      return String(code || "").trim().toUpperCase();
+    }
+    function gameRoomUrl(code) {
+      return dbBase() + "/flip7_games/" + encodeURIComponent(normalizeRoomCode(code)) + ".json";
     }
     function uid(prefix) {
       return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -378,11 +392,10 @@
       return cards;
     }
     function ensureDeck() {
-      if (!game.deck.length) {
+      if (!game.deck.length && game.discard.length) {
         game.deck = shuffle([...(game.discard || [])]);
         game.discard = [];
       }
-      if (!game.deck.length) game.deck = buildDeck();
     }
     function drawCard() {
       ensureDeck();
@@ -425,9 +438,11 @@
     function saveLocalGame() {
       try { localStorage.setItem("flip7_game_local", JSON.stringify(game)); } catch (error) {}
     }
-    function canAct() {
+    function canAct({ bot = false } = {}) {
+      if (selectedMode === "bots" && activePlayer()?.type === "bot") return bot;
       if (selectedMode === "online") {
-        return game.status === "playing" && game.players[game.activeIndex]?.id === myPlayerId;
+        return game.status === "playing" &&
+        game.players[game.activeIndex]?.id === myPlayerId;
       }
       return game.status === "playing";
     }
@@ -479,9 +494,16 @@
           <div style="display:flex;gap:8px;margin-top:8px;">
             <button class="secondary" id="createOnlineBtn" type="button">Create Room</button>
           </div>`;
+        area.insertAdjacentHTML("beforeend", '<div class="online-notice hidden" id="onlineNotice" role="status"></div>');
         document.getElementById("joinOnlineBtn").addEventListener("click", joinOnlineRoom);
         document.getElementById("createOnlineBtn").addEventListener("click", createOnlineRoom);
       }
+    }
+    function showOnlineNotice(message) {
+      const notice = document.getElementById("onlineNotice");
+      if (!notice) return;
+      notice.textContent = message;
+      notice.classList.toggle("hidden", !message);
     }
 
     function startBotsGame() {
@@ -505,6 +527,7 @@
     }
     function beginRound() {
       clearTimeout(botTimer);
+      victoryShown = false;
       game.status = "playing";
       game.deck = buildDeck();
       game.discard = [];
@@ -512,6 +535,7 @@
       game.players.forEach(player => {
         player.roundNumbers = [];
         player.modifiers = [];
+        player.secondChance = false;
         player.stayed = false;
         player.frozen = false;
         player.bust = false;
@@ -542,13 +566,18 @@
       return game.players[game.activeIndex] || null;
     }
 
-    function hitCard() {
-      if (!canAct()) return;
+    function hitCard(fromBot = false) {
+      if (!canAct({ bot: fromBot }) || game.pendingAction) return;
       const player = activePlayer();
       if (!player || player.stayed || player.frozen || player.bust) return;
       const card = drawCard();
+      if (!card) {
+        addLog("No cards remain to draw.");
+        endRound();
+        return;
+      }
       processHitCard(player, card);
-      if (player.bust && game.status === "playing") advanceTurn();
+      if (game.status === "playing" && !game.pendingAction) advanceTurn();
       saveLocalGame();
       if (selectedMode === "online") saveOnlineGame();
       renderAll();
@@ -597,25 +626,24 @@
         }
       }
     }
-    function stayTurn() {
-      if (!canAct()) return;
+    function stayTurn(fromBot = false) {
+      if (!canAct({ bot: fromBot })) return;
       const player = activePlayer();
-      if (!player) return;
+      if (!player || game.pendingAction) return;
       player.stayed = true;
       const points = bankPlayer(player);
       addLog(player.name + " stayed and banked " + points + " points.");
-      saveLocalGame();
-      if (selectedMode === "online") saveOnlineGame();
       advanceTurn();
       saveLocalGame();
       if (selectedMode === "online") saveOnlineGame();
       renderAll();
     }
-    function chooseActionTarget(targetId) {
-      if (!canAct() || !game.pendingAction) return;
+    function chooseActionTarget(targetId, fromBot = false) {
+      if (!canAct({ bot: fromBot }) || !game.pendingAction) return;
       const drawer = game.players.find(player => player.id === game.pendingAction.drawerId);
       const target = game.players.find(player => player.id === targetId);
-      if (!drawer || !target) return;
+      if (!drawer || drawer !== activePlayer() || !target ||
+          target.bust || target.frozen || target.stayed || target.roundBanked) return;
       const action = game.pendingAction.action;
       game.pendingAction = null;
       if (action === "freeze") {
@@ -629,26 +657,29 @@
           const card = drawCard();
           if (card?.kind === "action") {
             if (card.value === "secondchance") {
-              if (!target.secondChance) target.secondChance = true;
-              else game.discard.push(card);
-              addLog(target.name + " gained Second Chance.");
-            } else {
-              const randomTarget = game.players[Math.floor(Math.random()*game.players.length)];
-              if (card.value === "freeze") {
-                randomTarget.frozen = true;
-                bankPlayer(randomTarget);
-                addLog(randomTarget.name + " was Frozen by a chain action.");
+              if (!target.secondChance) {
+                target.secondChance = true;
+                addLog(target.name + " gained Second Chance.");
               } else {
-                addLog(card.label + " was drawn during Flip Three.");
+                game.discard.push(card);
               }
+            } else if (card.value === "freeze") {
+              const eligible = game.players.filter(p => !p.stayed && !p.frozen && !p.bust && !p.roundBanked);
+              const forcedTarget = eligible[0] || target;
+              forcedTarget.frozen = true;
+              bankPlayer(forcedTarget);
+              game.discard.push(card);
+              addLog(forcedTarget.name + " was Frozen by Flip Three.");
+            } else {
+              game.discard.push(card);
+              addLog("Flip Three drawn during Flip Three was discarded.");
             }
           } else {
             processHitCard(target, card);
           }
         }
       }
-      if (target === activePlayer() && (target.frozen || target.bust || target.stayed)) advanceTurn();
-      if (game.players.every(player => player.stayed || player.frozen || player.bust || player.roundBanked)) endRound();
+      if (game.status === "playing") advanceTurn();
       saveLocalGame();
       if (selectedMode === "online") saveOnlineGame();
       renderAll();
@@ -680,7 +711,7 @@
       if (game.status === "gameover") showVictory();
     }
     function nextRound() {
-      if (!isHost()) return;
+      if (selectedMode === "online" && !isHost()) return;
       if (game.status !== "round_end") return;
       game.round += 1;
       beginRound();
@@ -694,13 +725,13 @@
       const current = roundScore(player);
       const shouldStay = uniqueCount >= 5 || current >= 18 || (uniqueCount >= 4 && Math.random() < .55);
       if (game.pendingAction) {
-        const targets = game.players.filter(p => !p.bust && !p.frozen && !p.stayed);
+        const targets = game.players.filter(p => !p.bust && !p.frozen && !p.stayed && !p.roundBanked);
         const target = targets.sort((a,b) => roundScore(b)-roundScore(a))[0];
-        if (target) chooseActionTarget(target.id);
+        if (target) chooseActionTarget(target.id, true);
       } else if (shouldStay) {
-        stayTurn();
+        stayTurn(true);
       } else {
-        hitCard();
+        hitCard(true);
       }
     }
 
@@ -716,7 +747,13 @@
         if (card.value === "flipthree") { css += " flipthree"; face = "⚡<br>Flip 3"; corner = "⚡"; }
         if (card.value === "secondchance") { css += " secondchance"; face = "🛡"; corner = "🛡"; }
       }
-      return `<div class="${css}" title="${escapeHtml(card.label)}"><span class="corner">${escapeHtml(corner)}</span><span class="face">${face}</span></div>`;
+      const tip = card.kind === "action"
+        ? card.value === "freeze" ? "Freeze — Stop a player"
+          : card.value === "flipthree" ? "Flip 3 — Force 3 draws"
+          : "2nd Chance — Block 1 bust"
+        : card.kind === "modifier" ? "Modifier — Adds to your score"
+          : "Number — Avoid duplicates";
+      return `<div class="${css}" title="${escapeHtml(tip)}"><span class="corner">${escapeHtml(corner)}</span><span class="face">${face}</span></div>`;
     }
     function renderAll() {
       if (game.status === "lobby") {
@@ -740,6 +777,7 @@
       const grid = document.getElementById("playerGrid");
       grid.innerHTML = game.players.map((player,index) => {
         const active = index === game.activeIndex && game.status === "playing";
+        const host = selectedMode === "online" && player.id === game.hostId;
         const statuses = [
           player.secondChance ? `<span class="badge shield">🛡 Second Chance</span>` : "",
           player.stayed ? `<span class="badge stay">Stayed</span>` : "",
@@ -753,12 +791,16 @@
           : "";
         return `
           <article class="player-board ${active?"active":""} ${player.bust?"bust":""}">
-            <div class="player-name"><span>${active?"▶ ":""}${escapeHtml(player.name)}${player.type==="bot"? " 🤖":""}</span><span class="player-score">${player.score} pts</span></div>
+            <div class="player-name"><span>${active?"▶ ":""}${escapeHtml(player.name)}${player.type==="bot"? " 🤖":""} ${host?'<span class="badge host-badge">HOST</span>':""}</span><span class="player-score">${player.score} pts</span></div>
             <div class="status-row">${statuses}</div>
             <div class="player-cards">${shieldCard}${cards || '<span class="badge">No cards yet</span>'}</div>
             <div class="badge" style="margin-top:8px;display:inline-block;">Round: ${roundScore(player)} pts</div>
+            ${selectedMode === "online" && isHost() && player.id !== game.hostId ? `<button class="danger kick-button" type="button" data-kick="${escapeHtml(player.id)}" title="Remove player">Kick</button>` : ""}
           </article>`;
       }).join("");
+      grid.querySelectorAll("[data-kick]").forEach(button =>
+        button.addEventListener("click", () => hostKickPlayer(button.dataset.kick))
+      );
       const controls = document.getElementById("turnControls");
       controls.classList.toggle("hidden", game.status !== "playing");
       const can = canAct();
@@ -766,96 +808,172 @@
       document.getElementById("hitBtn").disabled = !can || waitingForTarget;
       document.getElementById("stayBtn").disabled = !can || waitingForTarget;
       document.getElementById("nextRoundBtn").classList.toggle("hidden", game.status !== "round_end" || !isHost());
+      document.getElementById("playAgainBtn").classList.toggle("hidden", selectedMode === "online" && !isHost());
       const actionPicker = document.getElementById("actionPicker");
       if (game.pendingAction && canAct()) {
         actionPicker.classList.remove("hidden");
         const actionLabel = game.pendingAction.action === "freeze" ? "Freeze" : "Flip Three";
         document.getElementById("actionPrompt").textContent = "Choose a target for " + actionLabel;
         document.getElementById("actionTargets").innerHTML = game.players
-          .filter(player => !player.bust && !player.frozen && !player.stayed)
+          .filter(player => !player.bust && !player.frozen && !player.stayed && !player.roundBanked)
           .map(player => `<button class="secondary target-btn" type="button" data-target="${escapeHtml(player.id)}">${escapeHtml(player.name)}</button>`).join("");
         actionPicker.querySelectorAll("[data-target]").forEach(button => button.addEventListener("click", () => chooseActionTarget(button.dataset.target)));
       } else {
         actionPicker.classList.add("hidden");
       }
       document.getElementById("actionLog").innerHTML = (game.log || []).map(item => `<div>${escapeHtml(item)}</div>`).join("");
+      if (game.status === "gameover") showVictory();
     }
 
     async function createOnlineRoom() {
-      const name = document.getElementById("onlineName").value.trim() || "Host";
-      const code = genRoomCode();
-      activeRoom = code;
-      myPlayerId = uid("p");
-      activeUserName = name;
-      localStorage.setItem(MY_GAME_ID_PREFIX + code, myPlayerId);
-      game = makeEmptyGame();
-      game.status = "lobby";
-      game.roomCode = code;
-      game.hostId = myPlayerId;
-      game.players = [makePlayer(myPlayerId, name, "human")];
-      selectedMode = "online";
-      await saveOnlineGame();
-      showRoomLobby();
+      try {
+        const name = document.getElementById("onlineName").value.trim() || "Host";
+        const code = normalizeRoomCode(genRoomCode());
+        activeRoom = code;
+        myPlayerId = uid("p");
+        activeUserName = name;
+        localStorage.setItem(MY_GAME_ID_PREFIX + code, myPlayerId);
+        localStorage.setItem(HOST_ID_PREFIX + code, myPlayerId);
+        game = makeEmptyGame();
+        game.status = "lobby";
+        game.roomCode = code;
+        game.hostId = myPlayerId;
+        game.players = [makePlayer(myPlayerId, name, "human")];
+        selectedMode = "online";
+        const saved = await saveOnlineGame();
+        if (!saved) throw new Error("Could not save the room. Try again.");
+        showOnlineNotice("");
+        showRoomLobby();
+      } catch (error) {
+        showOnlineNotice(error.message || "Could not create room.");
+      }
     }
     async function joinOnlineRoom() {
-      const name = document.getElementById("onlineName").value.trim() || "Player";
-      const code = (document.getElementById("onlineCode").value.trim() || "").toUpperCase();
-      if (!code) { document.getElementById("onlineCode").focus(); return; }
-      activeRoom = code;
-      activeUserName = name;
-      selectedMode = "online";
-      await fetchOnlineGame(code);
-      if (!game || game.status === "lobby") {
-        if (!game || game.status !== "lobby") game = makeEmptyGame();
-        if (!game.roomCode) game.roomCode = code;
+      try {
+        const name = document.getElementById("onlineName").value.trim() || "Player";
+        const code = normalizeRoomCode(document.getElementById("onlineCode").value);
+        if (!code) { document.getElementById("onlineCode").focus(); return; }
+        document.getElementById("onlineCode").value = code;
+        activeRoom = code;
+        activeUserName = name;
+        selectedMode = "online";
+        const remote = await fetchOnlineGame(code);
+        if (!remote) throw new Error("Room not found. Check the code or create a room.");
         let savedId = "";
-        try { savedId = localStorage.getItem(MY_GAME_ID_PREFIX + code) || ""; } catch (error) {}
-        let player = game.players.find(p => p.id === savedId) || game.players.find(p => p.name.toLowerCase() === name.toLowerCase());
+        try {
+          savedId = localStorage.getItem(MY_GAME_ID_PREFIX + code) || "";
+        } catch (error) {}
+        let player = game.players.find(p => p.id === savedId);
         if (!player) {
-          myPlayerId = uid("p");
-          player = makePlayer(myPlayerId, name, "human");
-          game.players.push(player);
-        } else {
-          myPlayerId = player.id;
+          if (game.status !== "lobby") throw new Error("This game has already started.");
+          const newPlayer = makePlayer(uid("p"), name, "human");
+          player = await appendOnlinePlayer(code, newPlayer);
         }
-        if (!game.hostId) game.hostId = game.players[0]?.id || myPlayerId;
+        myPlayerId = player.id;
         localStorage.setItem(MY_GAME_ID_PREFIX + code, myPlayerId);
-        game.status = "lobby";
-        await saveOnlineGame();
+        if (game.hostId === myPlayerId) localStorage.setItem(HOST_ID_PREFIX + code, myPlayerId);
+        showOnlineNotice("");
+        showRoomLobby();
+      } catch (error) {
+        showOnlineNotice(error.message || "Could not join room.");
       }
-      showRoomLobby();
     }
     async function fetchOnlineGame(code) {
-      try {
-        const response = await fetch(dbBase() + "/flip7_games/" + code + ".json");
-        if (response.ok) {
-          const remote = await response.json();
-          if (remote) game = remote;
+      const normalized = normalizeRoomCode(code);
+      const response = await fetch(gameRoomUrl(normalized), { headers: { "X-Firebase-ETag": "true" } });
+      if (!response.ok) throw new Error(`Room read failed (${response.status}).`);
+      const remote = await response.json();
+      if (remote) {
+        game = remote;
+        if (game.hostId) localStorage.setItem(HOST_ID_PREFIX + normalized, game.hostId);
+      }
+      return remote;
+    }
+    async function appendOnlinePlayer(code, newPlayer) {
+      const room = normalizeRoomCode(code);
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const read = await fetch(gameRoomUrl(room), { headers: { "X-Firebase-ETag": "true" } });
+        if (!read.ok) throw new Error(`Room read failed (${read.status}).`);
+        const remote = await read.json();
+        if (!remote || !Array.isArray(remote.players)) throw new Error("Room not found. Check the code or create a room.");
+        if (remote.status !== "lobby") throw new Error("This game has already started.");
+        const existing = remote.players.find(player => player.id === newPlayer.id);
+        if (existing) {
+          game = remote;
+          return existing;
         }
-      } catch (error) {}
-      try {
-        const local = localStorage.getItem(LOCAL_GAME_PREFIX + code);
-        if (local && (!game || !game.roomCode)) game = JSON.parse(local);
-      } catch (error) {}
+        const updated = {
+          ...remote,
+          roomCode: room,
+          hostId: remote.hostId || remote.players[0]?.id || newPlayer.id,
+          players: [...remote.players, newPlayer],
+          revision: (Number(remote.revision) || 0) + 1,
+          updated: Date.now()
+        };
+        const write = await fetch(gameRoomUrl(room), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", "If-Match": read.headers.get("ETag") || "null_etag" },
+          body: JSON.stringify(updated)
+        });
+        if (write.status === 412) continue;
+        if (!write.ok) throw new Error(`Room join failed (${write.status}).`);
+        game = updated;
+        try { localStorage.setItem(LOCAL_GAME_PREFIX + room, JSON.stringify(updated)); } catch (error) {}
+        return newPlayer;
+      }
+      throw new Error("Room kept changing. Please try joining again.");
     }
     async function saveOnlineGame() {
-      if (!activeRoom) return;
-      game.revision = (Number(game.revision) || 0) + 1;
+      if (!activeRoom) return false;
+      const room = normalizeRoomCode(activeRoom);
+      activeRoom = room;
+      game.roomCode = room;
+      const baseRevision = Number(game.revision) || 0;
+      game.revision = baseRevision + 1;
       game.updated = Date.now();
-      try { localStorage.setItem(LOCAL_GAME_PREFIX + activeRoom, JSON.stringify(game)); } catch (error) {}
-      await fetch(dbBase() + "/flip7_games/" + activeRoom + ".json", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(game)
-      }).catch(error => console.error("Game sync failed", error));
+      const snapshot = JSON.parse(JSON.stringify(game));
+      onlineSaveQueue = onlineSaveQueue.then(async () => {
+        const read = await fetch(gameRoomUrl(room), { headers: { "X-Firebase-ETag": "true" } });
+        if (!read.ok) throw new Error(`Room read failed (${read.status}).`);
+        const remote = await read.json();
+        if (remote && Number(remote.revision || 0) !== baseRevision) {
+          if (remote.hostId) localStorage.setItem(HOST_ID_PREFIX + room, remote.hostId);
+          game = remote;
+          renderAll();
+          throw new Error("Room changed on another device. Latest game state loaded.");
+        }
+        if (!remote && baseRevision !== 0) throw new Error("Room no longer exists.");
+        const write = await fetch(gameRoomUrl(room), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", "If-Match": read.headers.get("ETag") || "null_etag" },
+          body: JSON.stringify(snapshot)
+        });
+        if (write.status === 412) throw new Error("Room changed on another device. Try your move again.");
+        if (!write.ok) throw new Error(`Room save failed (${write.status}).`);
+        try { localStorage.setItem(LOCAL_GAME_PREFIX + room, JSON.stringify(snapshot)); } catch (error) {}
+        return true;
+      }).catch(error => {
+        console.error("Game sync failed:", error);
+        showOnlineNotice(error.message || "Game sync failed.");
+        if (!document.getElementById("gameArea").classList.contains("hidden")) {
+          addLog("Sync failed: " + (error.message || "game state could not be saved."));
+          renderGame();
+        }
+        return false;
+      });
+      return onlineSaveQueue;
     }
     function startPolling() {
       clearInterval(pollTimer);
       if (!activeRoom) return;
       pollTimer = setInterval(async () => {
         const before = game.revision;
-        await fetchOnlineGame(activeRoom);
-        if (before !== game.revision) renderAll();
+        try {
+          await fetchOnlineGame(activeRoom);
+          if (before !== game.revision) renderAll();
+        } catch (error) {
+          console.error("Room polling failed:", error);
+        }
       }, 1200);
     }
     function showRoomLobby() {
@@ -890,8 +1008,8 @@
           </div>
         </div>
         <h3>Players</h3>
-        <div class="status-row">${game.players.map(player => `<span class="badge">${player.id === game.hostId?"👑 ":""}${escapeHtml(player.name)}</span>`).join("")}</div>
-        ${game.hostId === myPlayerId ? `<button class="primary" id="hostStartBtn" type="button" ${game.players.length<1?"disabled":""}>Start Game</button>` : `<div class="badge">Waiting for host to start</div>`}
+        <div class="status-row">${game.players.map(player => `<span class="badge">${player.id === game.hostId?'<span class="badge host-badge">HOST</span> ': ""}${escapeHtml(player.name)}${isHost() && player.id !== game.hostId ? ` <button type="button" class="danger kick-button" data-lobby-kick="${escapeHtml(player.id)}">Kick</button>` : ""}</span>`).join("")}</div>
+        ${game.hostId === myPlayerId && game.status === "lobby" ? `<button class="primary" id="hostStartBtn" type="button" ${game.players.length<1?"disabled":""}>Start Game</button>` : game.status === "lobby" ? `<div class="badge">Waiting for host to start</div>` : ""}
         <button class="danger" id="leaveOnlineBtn" type="button" style="margin-left:8px;">Leave</button>`;
       const invite = document.getElementById("roomInvitePanel");
       invite.classList.toggle("hidden", !inviteOpen);
@@ -910,9 +1028,12 @@
       qr.innerHTML = "";
       if (typeof QRCode !== "undefined") new QRCode(qr, { text: shareUrl, width: 132, height: 132 });
       else qr.textContent = "QR unavailable";
+      roomPanel.querySelectorAll("[data-lobby-kick]").forEach(button =>
+        button.addEventListener("click", () => hostKickPlayer(button.dataset.lobbyKick))
+      );
       if (document.getElementById("hostStartBtn")) {
         document.getElementById("hostStartBtn").addEventListener("click", async () => {
-          if (game.hostId !== myPlayerId) return;
+          if (!isHost() || game.status !== "lobby") return;
           game.status = "playing";
           game.round = 1;
           game.deck = buildDeck();
@@ -922,6 +1043,7 @@
             player.score = 0;
             player.roundNumbers = [];
             player.modifiers = [];
+            player.secondChance = false;
             player.stayed = false;
             player.frozen = false;
             player.bust = false;
@@ -934,6 +1056,7 @@
           renderAll();
         });
       }
+
       document.getElementById("leaveOnlineBtn").addEventListener("click", () => {
         clearInterval(pollTimer);
         activeRoom = null;
@@ -946,7 +1069,30 @@
       });
     }
 
+    function hostKickPlayer(playerId) {
+      if (selectedMode !== "online" || !isHost() || !playerId || playerId === game.hostId) return;
+      const removedIndex = game.players.findIndex(player => player.id === playerId);
+      if (removedIndex < 0) return;
+      const activeId = game.players[game.activeIndex]?.id;
+      const pendingDrawer = game.pendingAction?.drawerId;
+      game.players.splice(removedIndex, 1);
+      if (pendingDrawer === playerId) game.pendingAction = null;
+      const nextActive = game.players.findIndex(player => player.id === activeId);
+      if (nextActive >= 0) {
+        game.activeIndex = nextActive;
+      } else {
+        game.activeIndex = removedIndex - 1;
+        if (game.status === "playing") advanceTurn();
+      }
+      addLog("A player was removed by the host.");
+      saveOnlineGame();
+      if (game.status === "lobby") renderLobby();
+      else renderAll();
+    }
+
     function showVictory() {
+      if (victoryShown) return;
+      victoryShown = true;
       const ranked = [...game.players].sort((a,b) => b.score-a.score);
       document.getElementById("winnerList").innerHTML = ranked.map((player,index) =>
         `<li><span>${index===0?"👑 ":""}${escapeHtml(player.name)}</span><span>${player.score} pts</span></li>`
@@ -981,18 +1127,33 @@
     document.getElementById("nextRoundBtn").addEventListener("click", nextRound);
     document.getElementById("closeModalBtn").addEventListener("click", () => document.getElementById("gameModal").classList.remove("open"));
     document.getElementById("playAgainBtn").addEventListener("click", () => {
+      if (selectedMode === "online" && !isHost()) return;
+      if (selectedMode === "online" && game.status !== "gameover") return;
       document.getElementById("gameModal").classList.remove("open");
       if (selectedMode === "online") {
-        if (isHost()) {
-          game.status="lobby";
-          game.round=1;
-          game.players.forEach(player => { player.score=0; });
-          saveOnlineGame();
-          showRoomLobby();
-        }
+        victoryShown = false;
+        game.status = "lobby";
+        game.round = 1;
+        game.deck = [];
+        game.discard = [];
+        game.players.forEach(player => {
+          player.score = 0;
+          player.roundNumbers = [];
+          player.modifiers = [];
+          player.secondChance = false;
+          player.stayed = false;
+          player.frozen = false;
+          player.bust = false;
+          player.flipSeven = false;
+          player.roundBanked = false;
+        });
+        saveOnlineGame();
+        showRoomLobby();
       } else {
-        if (selectedMode === "bots") startBotsGame();
-        else startPassGame();
+        game.round = 1;
+        game.players.forEach(player => { player.score = 0; });
+        game.log = [];
+        beginRound();
       }
     });
 
@@ -1002,7 +1163,9 @@
       document.querySelectorAll(".mode-tab").forEach(tab => tab.classList.toggle("active", tab.dataset.mode==="online"));
       selectedMode = "online";
       renderSetup();
-      document.getElementById("onlineCode").value = roomParam.toUpperCase();
+      const normalizedCode = normalizeRoomCode(roomParam);
+      document.getElementById("onlineCode").value = normalizedCode;
+      joinOnlineRoom();
     }
   </script>
 </body>
