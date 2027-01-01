@@ -41,6 +41,8 @@
       color: white;
       margin-bottom: 14px;
     }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; }
+    .topbar-actions.hidden { display: none; }
     .topbar h1 {
       margin: 0;
       font-size: clamp(28px, 5vw, 44px);
@@ -58,6 +60,25 @@
       text-decoration: none;
       white-space: nowrap;
     }
+    .lobby-return { min-height: 36px; padding: 6px 11px; }
+    .info-button {
+      display: inline-grid;
+      width: 28px;
+      height: 28px;
+      min-height: 28px;
+      padding: 0;
+      place-items: center;
+      border: 1px solid #64748b;
+      border-radius: 50%;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-size: 14px;
+      font-weight: 900;
+      line-height: 1;
+    }
+    .info-button:hover { border-color: var(--teal-light); color: white; }
+    .resume-game { margin: 12px 0; }
+    .paused-online-note { margin: 12px 0; color: #cbd5e1; }
     .panel {
       background: var(--table);
       border: 1px solid #475569;
@@ -378,6 +399,9 @@
       .shell { padding: 10px; }
       .topbar { align-items: flex-start; }
       .topbar h1 { font-size: 25px; }
+      .topbar-actions { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+      .back-link { padding: 8px 10px; font-size: 13px; }
+      .lobby-return { min-height: 34px; padding: 5px 9px; font-size: 13px; }
       .mode-tabs { grid-template-columns: 1fr; }
       .setup-grid, .lobby-fields, .room-layout, .action-picker { grid-template-columns: 1fr; }
       .player-setups { grid-template-columns: 1fr; }
@@ -399,7 +423,13 @@
   <div class="shell">
     <header class="topbar">
       <h1>FLIP 7</h1>
-      <a class="back-link" href="index.html">Back to Score Tracker</a>
+      <div class="topbar-actions">
+        <div class="topbar-actions hidden" id="gameHeaderControls">
+          <button class="secondary lobby-return" id="backToLobbyBtn" type="button">← Lobby</button>
+          <button class="info-button" id="gameInfoBtn" type="button" aria-label="Rules and tutorial" title="Rules &amp; Tutorial">i</button>
+        </div>
+        <a class="back-link" href="index.html">Back to Score Tracker</a>
+      </div>
     </header>
 
     <section class="panel" id="modePanel">
@@ -408,6 +438,8 @@
         <button class="mode-tab" type="button" data-mode="pass">👥 Pass &amp; Play</button>
         <button class="mode-tab" type="button" data-mode="online">🌐 Online Multiplayer</button>
       </div>
+      <p class="paused-online-note hidden" id="pausedOnlineNote">Your online game is still active and syncing.</p>
+      <button class="primary resume-game hidden" id="resumeGameBtn" type="button">Resume Online Game</button>
       <div id="setupArea" style="margin-top:12px;"></div>
       <button class="secondary tutorial-open" id="setupHowToBtn" type="button" style="margin-top:10px;">How to Play</button>
     </section>
@@ -534,6 +566,7 @@
     let roundTransitionTimer = null;
     let roundSummaryInterval = null;
     let scheduledRoundTransition = "";
+    let gameViewPaused = false;
     let onlineSaveQueue = Promise.resolve(true);
     let inviteOpen = true;
     let victoryShown = false;
@@ -1213,7 +1246,7 @@
       saveLocalGame();
       if (selectedMode === "online") saveOnlineGame();
       renderAll();
-      if (game.status === "gameover") showVictory();
+      if (game.status === "gameover" && !gameViewPaused) showVictory();
     }
     function nextRound() {
       if (selectedMode === "online" && !isHost()) {
@@ -1297,15 +1330,27 @@
     }
     function renderAll() {
       if (game.status === "lobby") {
+        gameViewPaused = false;
         const inOnlineLobby = selectedMode === "online" && Boolean(activeRoom);
         document.getElementById("modePanel").classList.toggle("hidden", inOnlineLobby);
         document.getElementById("roomPanel").classList.toggle("hidden", !inOnlineLobby);
         document.getElementById("gameArea").classList.add("hidden");
+        document.getElementById("gameHeaderControls").classList.add("hidden");
+        document.getElementById("setupArea").classList.remove("hidden");
+        document.getElementById("pausedOnlineNote").classList.add("hidden");
+        document.getElementById("resumeGameBtn").classList.add("hidden");
+        document.querySelectorAll(".mode-tab").forEach(tab => { tab.disabled = false; });
         if (inOnlineLobby) renderLobby();
       } else {
-        document.getElementById("modePanel").classList.add("hidden");
+        const pausedOnlineGame = gameViewPaused && selectedMode === "online" && Boolean(activeRoom);
+        document.getElementById("modePanel").classList.toggle("hidden", !pausedOnlineGame);
         document.getElementById("roomPanel").classList.add("hidden");
-        document.getElementById("gameArea").classList.remove("hidden");
+        document.getElementById("gameArea").classList.toggle("hidden", pausedOnlineGame);
+        document.getElementById("gameHeaderControls").classList.toggle("hidden", pausedOnlineGame);
+        document.getElementById("setupArea").classList.toggle("hidden", pausedOnlineGame);
+        document.getElementById("pausedOnlineNote").classList.toggle("hidden", !pausedOnlineGame);
+        document.getElementById("resumeGameBtn").classList.toggle("hidden", !pausedOnlineGame);
+        document.querySelectorAll(".mode-tab").forEach(tab => { tab.disabled = pausedOnlineGame; });
         renderGame();
       }
       renderChat();
@@ -1322,6 +1367,37 @@
         clearTimeout(botTimer);
         botTimer = setTimeout(botAction, 650);
       }
+    }
+    function backToLobby() {
+      clearTimeout(botTimer);
+      botTimer = null;
+      document.getElementById("gameModal").classList.remove("open");
+      if (selectedMode === "online" && activeRoom) {
+        gameViewPaused = true;
+        if (game.status === "gameover") victoryShown = false;
+        renderAll();
+        return;
+      }
+      clearTimeout(roundTransitionTimer);
+      clearInterval(roundSummaryInterval);
+      roundTransitionTimer = null;
+      roundSummaryInterval = null;
+      scheduledRoundTransition = "";
+      gameViewPaused = false;
+      selectedMode = "bots";
+      game = makeEmptyGame();
+      document.querySelectorAll(".mode-tab").forEach(tab => {
+        tab.disabled = false;
+        tab.classList.toggle("active", tab.dataset.mode === selectedMode);
+      });
+      renderSetup();
+      renderAll();
+    }
+    function resumeActiveGame() {
+      if (!gameViewPaused || selectedMode !== "online" || !activeRoom) return;
+      gameViewPaused = false;
+      if (game.status === "gameover") victoryShown = false;
+      renderAll();
     }
     function renderGame() {
       document.getElementById("roundBadge").textContent = "Round " + game.round;
@@ -1410,7 +1486,7 @@
         actionPicker.classList.add("hidden");
       }
       document.getElementById("actionLog").innerHTML = (game.log || []).map(item => `<div>${escapeHtml(item)}</div>`).join("");
-      if (game.status === "gameover") showVictory();
+      if (game.status === "gameover" && !gameViewPaused) showVictory();
     }
 
     async function createOnlineRoom() {
@@ -1874,6 +1950,9 @@
     document.getElementById("hitBtn").addEventListener("click", hitCard);
     document.getElementById("stayBtn").addEventListener("click", stayTurn);
     document.getElementById("nextRoundBtn").addEventListener("click", nextRound);
+    document.getElementById("backToLobbyBtn").addEventListener("click", backToLobby);
+    document.getElementById("gameInfoBtn").addEventListener("click", () => openTutorial());
+    document.getElementById("resumeGameBtn").addEventListener("click", resumeActiveGame);
     const tutorialModal = document.getElementById("tutorialModal");
     const openTutorial = () => tutorialModal.classList.add("open");
     const closeTutorial = () => tutorialModal.classList.remove("open");
