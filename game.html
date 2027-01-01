@@ -137,7 +137,13 @@
     .badge.stay { background: var(--gold); color: #1e293b; }
     .badge.shield { background: #047857; border-color: #34d399; }
     .badge.flip7 { background: var(--gold); color: #1e293b; }
-    .badge.host-badge { background: #d97706; border-color: #fbbf24; color: #111827; letter-spacing: .08em; }
+    .badge.host-badge { padding: 2px 7px; background: rgba(245,158,11,.12); border-color: #fbbf24; color: #fcd34d; letter-spacing: .09em; box-shadow: 0 0 8px rgba(245,158,11,.15); }
+    .badge.player-badge { padding: 2px 7px; background: #1e293b; border-color: #475569; color: #a5b4c5; font-size: 10px; letter-spacing: .07em; }
+    .lobby-player-list { display: grid; gap: 7px; margin: 10px 0 14px; padding: 10px; border: 1px solid #334155; border-radius: 12px; background: #111827; }
+    .lobby-player { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 8px; border: 1px solid #334155; border-radius: 9px; background: #1e293b; }
+    .lobby-player-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 800; }
+    .room-count { color: #cbd5e1; font-variant-numeric: tabular-nums; }
+    .round-summary { margin: 0 0 10px; padding: 9px 12px; border: 1px solid #fbbf24; border-radius: 10px; background: rgba(251,191,36,.12); color: #fde68a; font-weight: 850; text-align: center; overflow-wrap: anywhere; }
     .badge.leading-badge { background: #fbbf24; border-color: #fde68a; color: #422006; }
     .badge.tied-badge { background: #0369a1; border-color: #38bdf8; color: #f0f9ff; }
     .kick-button { margin-top: 8px; padding: 5px 10px; min-height: 34px; }
@@ -281,10 +287,11 @@
       border-radius: 10px;
       background: #0f172a;
     }
-    .chat-message { overflow-wrap: anywhere; font-size: 13px; }
-    .chat-meta { display: flex; align-items: center; gap: 6px; color: #cbd5e1; font-size: 11px; }
+    .chat-message { min-width: 0; overflow-wrap: anywhere; word-break: break-word; font-size: 13px; line-height: 1.4; }
+    .chat-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; min-width: 0; color: #cbd5e1; font-size: 11px; }
+    .chat-meta time { margin-left: auto; white-space: nowrap; color: #94a3b8; font-variant-numeric: tabular-nums; }
     .chat-meta .badge { padding: 1px 5px; font-size: 9px; }
-    .chat-message-text { color: #f8fafc; white-space: pre-wrap; }
+    .chat-message-text { min-width: 0; color: #f8fafc; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
     .chat-note, .chat-status { margin: 6px 2px; color: #94a3b8; font-size: 11px; }
     .chat-status { color: #fecaca; }
     .chat-compose { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; margin-top: 8px; }
@@ -415,6 +422,7 @@
           <div class="round-badge" id="roundBadge">Round 1</div>
           <button class="secondary" id="nextRoundBtn" type="button">Next Round</button>
         </div>
+        <div class="round-summary hidden" id="roundSummary" role="status" aria-live="polite"></div>
         <div class="player-grid" id="playerGrid"></div>
         <div class="controls" id="turnControls">
           <button class="primary hit" id="hitBtn" type="button" title="Draw one card">HIT</button>
@@ -513,6 +521,7 @@
     const FIREBASE_DB_URL = "https://flip7-8e0b2-default-rtdb.europe-west1.firebasedatabase.app";
     const LOCAL_GAME_PREFIX = "flip7_game_room_";
     const MY_GAME_ID_PREFIX = "flip7_game_my_id_";
+    const ROUND_SUMMARY_DELAY = 2500;
     const HOST_ID_PREFIX = "flip7_game_host_id_";
 
     let selectedMode = "bots";
@@ -522,6 +531,9 @@
     let pollTimer = null;
     let chatTimer = null;
     let botTimer = null;
+    let roundTransitionTimer = null;
+    let roundSummaryInterval = null;
+    let scheduledRoundTransition = "";
     let onlineSaveQueue = Promise.resolve(true);
     let inviteOpen = true;
     let victoryShown = false;
@@ -561,6 +573,9 @@
     }
     function gameChatUrl(code) {
       return dbBase() + "/flip7_games/" + encodeURIComponent(normalizeRoomCode(code)) + "/chat.json";
+    }
+    function gamePlayersUrl(code) {
+      return dbBase() + "/flip7_games/" + encodeURIComponent(normalizeRoomCode(code)) + "/players.json";
     }
     async function firebaseFetch(url, options = {}, operation = "Firebase request") {
       try {
@@ -607,6 +622,52 @@
     }
     function uid(prefix) {
       return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
+    function normalizeId(id) {
+      return String(id ?? "");
+    }
+    function playerTagMarkup(player) {
+      if (selectedMode === "online" && game.hostId && normalizeId(player.id) === normalizeId(game.hostId)) {
+        return '<span class="badge host-badge">HOST</span>';
+      }
+      const localHuman = selectedMode === "bots" && player.type === "human";
+      const label = localHuman || (selectedMode === "online" && normalizeId(player.id) === normalizeId(myPlayerId)) ? "YOU" : "PLAYER";
+      return `<span class="badge player-badge">${label}</span>`;
+    }
+    function validOnlineNickname() {
+      const input = document.getElementById("onlineName");
+      return Boolean(input && input.value.trim().length >= 2 && input.value.trim().length <= 16);
+    }
+    function updateOnlineNicknameValidation() {
+      const input = document.getElementById("onlineName");
+      if (!input) return;
+      const name = input.value.trim();
+      const valid = name.length >= 2 && name.length <= 16;
+      document.getElementById("joinOnlineBtn").disabled = !valid;
+      document.getElementById("createOnlineBtn").disabled = !valid;
+      const feedback = document.getElementById("nicknameNotice");
+      feedback.textContent = valid ? "" : name ? "Nickname must be 2–16 characters." : "Please enter a nickname";
+      feedback.classList.toggle("hidden", valid);
+    }
+    function saveRoomIdentity(code, id, name) {
+      try {
+        localStorage.setItem(MY_GAME_ID_PREFIX + code, JSON.stringify({ id: String(id), name: String(name) }));
+      } catch (error) {
+        console.warn("Could not save this room's player identity:", error);
+      }
+    }
+    function loadRoomIdentity(code) {
+      try {
+        const saved = localStorage.getItem(MY_GAME_ID_PREFIX + code) || "";
+        if (saved.startsWith("{")) {
+          const identity = JSON.parse(saved);
+          return { id: String(identity.id || ""), name: String(identity.name || "") };
+        }
+        return { id: saved, name: "" };
+      } catch (error) {
+        console.warn("Could not read this room's player identity:", error);
+        return { id: "", name: "" };
+      }
     }
     function genRoomCode() {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -704,12 +765,21 @@
       if (selectedMode === "bots" && activePlayer()?.type === "bot") return bot;
       if (selectedMode === "online") {
         return game.status === "playing" &&
-        game.players[game.activeIndex]?.id === myPlayerId;
+        normalizeId(game.players[game.activeIndex]?.id) === normalizeId(myPlayerId);
       }
       return game.status === "playing";
     }
     function isHost() {
-      return selectedMode !== "online" || game.hostId === myPlayerId;
+      return selectedMode !== "online" || (Boolean(game.hostId) && normalizeId(game.hostId) === normalizeId(myPlayerId));
+    }
+    function reportBlockedAction(action, reason) {
+      console.error(`${action} blocked: ${reason}`, {
+        mode: selectedMode,
+        status: game.status,
+        activePlayerId: game.players[game.activeIndex]?.id,
+        playerId: myPlayerId,
+        hostId: game.hostId
+      });
     }
 
     function setChatStatus(message) {
@@ -748,14 +818,18 @@
         const meta = document.createElement("div");
         meta.className = "chat-meta";
         const sender = document.createElement("strong");
-        sender.textContent = String(message.senderName || "Player");
+        sender.textContent = String(message.senderName || "Unknown player");
         meta.append(sender);
-        if (selectedMode === "online" && message.playerId === game.hostId) {
-          const host = document.createElement("span");
-          host.className = "badge host-badge";
-          host.textContent = "HOST";
-          meta.append(host);
-        }
+        const senderPlayer = game.players.find(player => normalizeId(player.id) === normalizeId(message.playerId)) || { id: message.playerId };
+        const tag = document.createElement("span");
+        const senderIsHost = selectedMode === "online" && Boolean(game.hostId) &&
+          normalizeId(senderPlayer.id) === normalizeId(game.hostId);
+        tag.className = senderIsHost
+          ? "badge host-badge"
+          : "badge player-badge";
+        tag.textContent = senderIsHost ? "HOST" :
+          (selectedMode === "online" && normalizeId(senderPlayer.id) === normalizeId(myPlayerId) ? "YOU" : "PLAYER");
+        meta.append(tag);
         const time = document.createElement("time");
         const date = new Date(Number(message.timestamp) || Date.now());
         time.dateTime = date.toISOString();
@@ -795,7 +869,7 @@
     }
     function currentChatSender() {
       if (selectedMode === "online") {
-        const player = game.players.find(candidate => candidate.id === myPlayerId);
+        const player = game.players.find(candidate => normalizeId(candidate.id) === normalizeId(myPlayerId));
         return player ? { id: player.id, name: player.name } : null;
       }
       const player = selectedMode === "bots"
@@ -882,16 +956,20 @@
       } else {
         area.innerHTML = `
           <div class="lobby-fields">
-            <label class="field">Your name<input id="onlineName" maxlength="24" value="Player" /></label>
+            <label class="field">Your nickname<input id="onlineName" maxlength="16" minlength="2" autocomplete="nickname" value="" /></label>
             <label class="field">Room code<input id="onlineCode" maxlength="6" placeholder="ROOM CODE" /></label>
-            <button class="primary" id="joinOnlineBtn" type="button">Join / Create</button>
+            <button class="primary" id="joinOnlineBtn" type="button" disabled>Join Room</button>
           </div>
           <div style="display:flex;gap:8px;margin-top:8px;">
-            <button class="secondary" id="createOnlineBtn" type="button">Create Room</button>
+            <button class="secondary" id="createOnlineBtn" type="button" disabled>Create Room</button>
           </div>`;
-        area.insertAdjacentHTML("beforeend", '<div class="online-notice hidden" id="onlineNotice" role="status"></div>');
+        area.insertAdjacentHTML("beforeend", '<div class="online-notice hidden" id="nicknameNotice" role="status"></div><div class="online-notice hidden" id="onlineNotice" role="status"></div>');
+        document.getElementById("onlineName").addEventListener("input", updateOnlineNicknameValidation);
         document.getElementById("joinOnlineBtn").addEventListener("click", joinOnlineRoom);
         document.getElementById("createOnlineBtn").addEventListener("click", createOnlineRoom);
+        const inviteCode = normalizeRoomCode(new URLSearchParams(location.search).get("room"));
+        if (inviteCode) document.getElementById("onlineCode").value = inviteCode;
+        updateOnlineNicknameValidation();
       }
     }
     function showOnlineNotice(message) {
@@ -922,6 +1000,12 @@
     }
     function beginRound() {
       closeTutorial();
+      clearTimeout(roundTransitionTimer);
+      clearInterval(roundSummaryInterval);
+      roundTransitionTimer = null;
+      roundSummaryInterval = null;
+      scheduledRoundTransition = "";
+      document.getElementById("roundSummary").classList.add("hidden");
       clearTimeout(botTimer);
       victoryShown = false;
       game.status = "playing";
@@ -964,9 +1048,19 @@
     }
 
     function hitCard(fromBot = false) {
-      if (!canAct({ bot: fromBot }) || game.pendingAction) return;
+      if (!canAct({ bot: fromBot })) {
+        reportBlockedAction("HIT", "this client is not the active player.");
+        return;
+      }
+      if (game.pendingAction) {
+        reportBlockedAction("HIT", "an action card is waiting for a target.");
+        return;
+      }
       const player = activePlayer();
-      if (!player || player.stayed || player.frozen || player.bust) return;
+      if (!player || player.stayed || player.frozen || player.bust) {
+        reportBlockedAction("HIT", "the active player cannot draw this round.");
+        return;
+      }
       const card = drawCard();
       if (!card) {
         addLog("No cards remain to draw.");
@@ -976,7 +1070,7 @@
       processHitCard(player, card);
       if (game.status === "playing" && !game.pendingAction) advanceTurn();
       saveLocalGame();
-      if (selectedMode === "online") saveOnlineGame();
+      if (selectedMode === "online" && game.status === "playing") saveOnlineGame();
       renderAll();
     }
     function processHitCard(player, card) {
@@ -1026,23 +1120,35 @@
       }
     }
     function stayTurn(fromBot = false) {
-      if (!canAct({ bot: fromBot })) return;
+      if (!canAct({ bot: fromBot })) {
+        reportBlockedAction("STAY", "this client is not the active player.");
+        return;
+      }
       const player = activePlayer();
-      if (!player || game.pendingAction) return;
+      if (!player || game.pendingAction) {
+        reportBlockedAction("STAY", "an action card is waiting for a target.");
+        return;
+      }
       player.stayed = true;
       const points = bankPlayer(player);
       addLog(player.name + " stayed and banked " + points + " points.");
       advanceTurn();
       saveLocalGame();
-      if (selectedMode === "online") saveOnlineGame();
+      if (selectedMode === "online" && game.status === "playing") saveOnlineGame();
       renderAll();
     }
     function chooseActionTarget(targetId, fromBot = false) {
-      if (!canAct({ bot: fromBot }) || !game.pendingAction) return;
+      if (!canAct({ bot: fromBot }) || !game.pendingAction) {
+        reportBlockedAction("Action target", "there is no pending action for this player.");
+        return;
+      }
       const drawer = game.players.find(player => player.id === game.pendingAction.drawerId);
       const target = game.players.find(player => player.id === targetId);
       if (!drawer || drawer !== activePlayer() || !target ||
-          target.bust || target.frozen || target.stayed || target.roundBanked) return;
+          target.bust || target.frozen || target.stayed || target.roundBanked) {
+        reportBlockedAction("Action target", "the selected target is no longer eligible.");
+        return;
+      }
       const action = game.pendingAction.action;
       game.pendingAction = null;
       if (action === "freeze") {
@@ -1080,7 +1186,7 @@
       }
       if (game.status === "playing") advanceTurn();
       saveLocalGame();
-      if (selectedMode === "online") saveOnlineGame();
+      if (selectedMode === "online" && game.status === "playing") saveOnlineGame();
       renderAll();
     }
 
@@ -1110,10 +1216,45 @@
       if (game.status === "gameover") showVictory();
     }
     function nextRound() {
-      if (selectedMode === "online" && !isHost()) return;
-      if (game.status !== "round_end") return;
+      if (selectedMode === "online" && !isHost()) {
+        reportBlockedAction("Next round", "only the room host can advance rounds.");
+        return;
+      }
+      if (game.status !== "round_end") {
+        reportBlockedAction("Next round", "the current round has not ended.");
+        return;
+      }
+      clearTimeout(roundTransitionTimer);
+      clearInterval(roundSummaryInterval);
+      roundTransitionTimer = null;
+      roundSummaryInterval = null;
       game.round += 1;
       beginRound();
+    }
+    function scheduleNextRound() {
+      if (game.status !== "round_end" || game.players.some(player => player.score >= 200)) return;
+      const key = `${activeRoom || selectedMode}:${game.round}`;
+      if (scheduledRoundTransition === key) return;
+      scheduledRoundTransition = key;
+      const transitionRound = game.round;
+      const banner = document.getElementById("roundSummary");
+      let seconds = Math.ceil(ROUND_SUMMARY_DELAY / 1000);
+      const updateBanner = () => {
+        banner.textContent = `Round ${game.round} complete! Starting Round ${game.round + 1} in ${seconds}…`;
+        banner.classList.remove("hidden");
+      };
+      updateBanner();
+      roundSummaryInterval = setInterval(() => {
+        seconds = Math.max(1, seconds - 1);
+        updateBanner();
+      }, 800);
+      if (selectedMode === "online" && !isHost()) return;
+      roundTransitionTimer = setTimeout(async () => {
+        if (selectedMode === "online") await onlineSaveQueue;
+        if (game.status !== "round_end" || game.round !== transitionRound) return;
+        game.round += 1;
+        beginRound();
+      }, ROUND_SUMMARY_DELAY);
     }
 
     function botAction() {
@@ -1156,10 +1297,11 @@
     }
     function renderAll() {
       if (game.status === "lobby") {
-        document.getElementById("modePanel").classList.remove("hidden");
-        document.getElementById("roomPanel").classList.remove("hidden");
+        const inOnlineLobby = selectedMode === "online" && Boolean(activeRoom);
+        document.getElementById("modePanel").classList.toggle("hidden", inOnlineLobby);
+        document.getElementById("roomPanel").classList.toggle("hidden", !inOnlineLobby);
         document.getElementById("gameArea").classList.add("hidden");
-        renderLobby();
+        if (inOnlineLobby) renderLobby();
       } else {
         document.getElementById("modePanel").classList.add("hidden");
         document.getElementById("roomPanel").classList.add("hidden");
@@ -1167,6 +1309,15 @@
         renderGame();
       }
       renderChat();
+      if (game.status === "round_end") scheduleNextRound();
+      else {
+        clearTimeout(roundTransitionTimer);
+        clearInterval(roundSummaryInterval);
+        roundTransitionTimer = null;
+        roundSummaryInterval = null;
+        scheduledRoundTransition = "";
+        document.getElementById("roundSummary").classList.add("hidden");
+      }
       if (selectedMode === "bots" && game.status === "playing" && activePlayer()?.type === "bot") {
         clearTimeout(botTimer);
         botTimer = setTimeout(botAction, 650);
@@ -1183,14 +1334,13 @@
       ).join("");
       const rows = game.players.map((player,index) => {
         const active = index === game.activeIndex && game.status === "playing";
-        const host = selectedMode === "online" && player.id === game.hostId;
         const leading = leaders.has(player.id);
         const cards = [...player.roundNumbers, ...player.modifiers].map(cardMarkup).join("");
         const shieldCard = player.secondChance
           ? `<div class="card secondchance" title="Second Chance"><span class="corner">🛡</span><span class="face">🛡</span></div>`
           : "";
         const badges = [
-          host ? '<span class="badge host-badge">HOST</span>' : "",
+          playerTagMarkup(player),
           player.bust ? '<span class="badge bust">BUST</span>' : "",
           leading ? `<span class="badge ${tied ? "tied-badge" : "leading-badge"}">${tied ? "TIED" : "👑 LEADING"}</span>` : "",
           player.flipSeven ? '<span class="badge flip7">★ Flip 7</span>' : "",
@@ -1222,7 +1372,7 @@
           <th scope="row">
             <div class="score-player-name">${active ? "▶ " : ""}${escapeHtml(player.name)}${player.type === "bot" ? " 🤖" : ""}</div>
             <div class="score-player-badges">${badges}</div>
-            ${selectedMode === "online" && isHost() && player.id !== game.hostId ? `<button class="danger kick-button" type="button" data-kick="${escapeHtml(player.id)}" title="Remove player">Kick</button>` : ""}
+            ${selectedMode === "online" && isHost() && normalizeId(player.id) !== normalizeId(game.hostId) ? `<button class="danger kick-button" type="button" data-kick="${escapeHtml(player.id)}" title="Remove player">Kick</button>` : ""}
           </th>
           <td><div class="score-cards">${shieldCard}${cards || '<span class="badge">—</span>'}</div></td>
           ${roundCells}
@@ -1243,6 +1393,9 @@
       document.getElementById("hitBtn").disabled = !can || waitingForTarget;
       document.getElementById("stayBtn").disabled = !can || waitingForTarget;
       document.getElementById("nextRoundBtn").classList.toggle("hidden", game.status !== "round_end" || !isHost());
+      document.getElementById("nextRoundBtn").disabled = game.status === "round_end";
+      if (game.status === "round_end") document.getElementById("nextRoundBtn").textContent = "Starting next round…";
+      else document.getElementById("nextRoundBtn").textContent = "Next Round";
       document.getElementById("playAgainBtn").classList.toggle("hidden", selectedMode === "online" && !isHost());
       const actionPicker = document.getElementById("actionPicker");
       if (game.pendingAction && canAct()) {
@@ -1262,17 +1415,16 @@
 
     async function createOnlineRoom() {
       try {
-        const name = document.getElementById("onlineName").value.trim() || "Host";
+        const name = document.getElementById("onlineName").value.trim();
+        if (!validOnlineNickname()) {
+          updateOnlineNicknameValidation();
+          document.getElementById("onlineName").focus();
+          return;
+        }
         const code = normalizeRoomCode(genRoomCode());
         activeRoom = code;
         myPlayerId = uid("p");
         activeUserName = name;
-        try {
-          localStorage.setItem(MY_GAME_ID_PREFIX + code, myPlayerId);
-          localStorage.setItem(HOST_ID_PREFIX + code, myPlayerId);
-        } catch (error) {
-          console.warn("Could not save this room's player ID:", error);
-        }
         game = makeEmptyGame();
         game.status = "lobby";
         game.roomCode = code;
@@ -1287,6 +1439,10 @@
           body: JSON.stringify(game)
         }, "Room creation");
         await readFirebaseJson(response, "Room creation");
+        saveRoomIdentity(code, myPlayerId, name);
+        try { localStorage.setItem(HOST_ID_PREFIX + code, myPlayerId); } catch (error) {
+          console.warn("Could not save this room's host ID:", error);
+        }
         try { localStorage.setItem(LOCAL_GAME_PREFIX + code, JSON.stringify(game)); } catch (error) {}
         resetRoomChat();
         showOnlineNotice("");
@@ -1298,7 +1454,12 @@
     }
     async function joinOnlineRoom() {
       try {
-        const name = document.getElementById("onlineName").value.trim() || "Player";
+        const name = document.getElementById("onlineName").value.trim();
+        if (!validOnlineNickname()) {
+          updateOnlineNicknameValidation();
+          document.getElementById("onlineName").focus();
+          return;
+        }
         const code = normalizeRoomCode(document.getElementById("onlineCode").value);
         if (!code) { document.getElementById("onlineCode").focus(); return; }
         document.getElementById("onlineCode").value = code;
@@ -1309,20 +1470,22 @@
         resetRoomChat();
         const remote = await fetchOnlineGame(code);
         if (!remote) throw new Error("Room not found. Check the code or create a room.");
-        let savedId = "";
-        try {
-          savedId = localStorage.getItem(MY_GAME_ID_PREFIX + code) || "";
-        } catch (error) {}
-        let player = game.players.find(p => p.id === savedId);
+        const savedIdentity = loadRoomIdentity(code);
+        let player = game.players.find(p => normalizeId(p.id) === normalizeId(savedIdentity.id));
+        if (player) myPlayerId = player.id;
         if (!player) {
           if (game.status !== "lobby") throw new Error("This game has already started.");
           const newPlayer = makePlayer(uid("p"), name, "human");
           player = await appendOnlinePlayer(code, newPlayer);
+        } else if (player.name !== name) {
+          player.name = name;
+          if (!await saveOnlineGame()) throw new Error("Could not save your nickname. Please try again.");
         }
         myPlayerId = player.id;
+        activeUserName = name;
+        saveRoomIdentity(code, myPlayerId, name);
         try {
-          localStorage.setItem(MY_GAME_ID_PREFIX + code, myPlayerId);
-          if (game.hostId === myPlayerId) localStorage.setItem(HOST_ID_PREFIX + code, myPlayerId);
+          if (normalizeId(game.hostId) === normalizeId(myPlayerId)) localStorage.setItem(HOST_ID_PREFIX + code, String(myPlayerId));
         } catch (storageError) {
           console.warn("Could not persist this room's player ID:", storageError);
         }
@@ -1338,19 +1501,37 @@
       const response = await firebaseFetch(gameRoomUrl(normalized), { headers: { "X-Firebase-ETag": "true" } }, "Room read");
       const remote = await readFirebaseJson(response, "Room read");
       if (remote) {
+        const sameRoom = normalizeRoomCode(game.roomCode) === normalized;
+        if (sameRoom && Number(remote.revision || 0) < Number(game.revision || 0)) return game;
+        remote.players = Array.isArray(remote.players) ? remote.players : [];
         game = remote;
         try { if (game.hostId) localStorage.setItem(HOST_ID_PREFIX + normalized, game.hostId); } catch (error) {}
       }
       return remote;
+    }
+    async function fetchRoomPlayers(code) {
+      const room = normalizeRoomCode(code);
+      const requestedRevision = Number(game.revision) || 0;
+      const response = await firebaseFetch(gamePlayersUrl(room), {}, "Room player list");
+      const players = await readFirebaseJson(response, "Room player list");
+      if (activeRoom !== room || game.status !== "lobby" ||
+          Number(game.revision || 0) !== requestedRevision ||
+          (players !== null && !Array.isArray(players))) return;
+      const currentPlayers = Array.isArray(players) ? players : [];
+      if (JSON.stringify(game.players) !== JSON.stringify(currentPlayers)) {
+        game.players = currentPlayers;
+        renderLobby();
+      }
     }
     async function appendOnlinePlayer(code, newPlayer) {
       const room = normalizeRoomCode(code);
       for (let attempt = 0; attempt < 5; attempt++) {
         const read = await firebaseFetch(gameRoomUrl(room), { headers: { "X-Firebase-ETag": "true" } }, "Room read");
         const remote = await readFirebaseJson(read, "Room read");
-        if (!remote || !Array.isArray(remote.players)) throw new Error("Room not found. Check the code or create a room.");
-        if (remote.status !== "lobby") throw new Error("This game has already started.");
-        const existing = remote.players.find(player => player.id === newPlayer.id);
+        if (!remote || remote.status !== "lobby") throw new Error("Room not found or no longer open. Check the code or create a room.");
+        const remotePlayers = Array.isArray(remote.players) ? remote.players : [];
+        if (remotePlayers.length >= 6) throw new Error("This room is full (maximum 6 players).");
+        const existing = remotePlayers.find(player => normalizeId(player.id) === normalizeId(newPlayer.id));
         if (existing) {
           game = remote;
           return existing;
@@ -1358,8 +1539,8 @@
         const updated = {
           ...remote,
           roomCode: room,
-          hostId: remote.hostId || remote.players[0]?.id || newPlayer.id,
-          players: [...remote.players, newPlayer],
+          hostId: remote.hostId || remotePlayers[0]?.id || newPlayer.id,
+          players: [...remotePlayers, newPlayer],
           revision: (Number(remote.revision) || 0) + 1,
           updated: Date.now()
         };
@@ -1374,6 +1555,7 @@
           throw new Error("Room join failed.");
         }
         game = updated;
+        saveRoomIdentity(room, newPlayer.id, newPlayer.name);
         try { localStorage.setItem(LOCAL_GAME_PREFIX + room, JSON.stringify(updated)); } catch (error) {}
         return newPlayer;
       }
@@ -1431,8 +1613,14 @@
         try {
           await fetchOnlineGame(activeRoom);
           if (before !== game.revision) renderAll();
+          if (game.status === "lobby") await fetchRoomPlayers(activeRoom);
         } catch (error) {
           console.error("Room polling failed:", error);
+          if (!document.getElementById("roomPanel").classList.contains("hidden")) {
+            showRoomNotice(error.message || "Room sync failed.");
+          } else {
+            showOnlineNotice(error.message || "Room sync failed.");
+          }
         }
       }, 1200);
       chatTimer = setInterval(() => {
@@ -1449,6 +1637,73 @@
       document.getElementById("gameArea").classList.add("hidden");
       renderLobby();
       startPolling();
+    }
+    function showRoomNotice(message) {
+      const notice = document.getElementById("roomNotice");
+      if (!notice) return;
+      notice.textContent = message;
+      notice.classList.toggle("hidden", !message);
+    }
+    async function removeLobbyPlayer(code, playerId) {
+      const room = normalizeRoomCode(code);
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const read = await firebaseFetch(gameRoomUrl(room), { headers: { "X-Firebase-ETag": "true" } }, "Room leave");
+        const remote = await readFirebaseJson(read, "Room leave");
+        if (!remote || remote.status !== "lobby" ||
+            (remote.players != null && !Array.isArray(remote.players))) {
+          throw new Error("You can only leave while the room is in the lobby.");
+        }
+        const remotePlayers = Array.isArray(remote.players) ? remote.players : [];
+        const players = remotePlayers.filter(player => normalizeId(player.id) !== normalizeId(playerId));
+        if (players.length === remotePlayers.length) return remote;
+        const updated = {
+          ...remote,
+          players,
+          hostId: normalizeId(remote.hostId) === normalizeId(playerId) ? (players[0]?.id || null) : remote.hostId,
+          revision: (Number(remote.revision) || 0) + 1,
+          updated: Date.now()
+        };
+        const write = await firebaseFetch(gameRoomUrl(room), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", "If-Match": read.headers.get("ETag") || "null_etag" },
+          body: JSON.stringify(updated)
+        }, "Room leave");
+        if (write.status === 412) continue;
+        await readFirebaseJson(write, "Room leave");
+        game = updated;
+        return updated;
+      }
+      throw new Error("The room changed while leaving. Please try again.");
+    }
+    async function leaveOnlineRoom() {
+      if (!activeRoom || !myPlayerId) {
+        reportBlockedAction("Leave room", "there is no active room identity.");
+        return;
+      }
+      try {
+        const code = activeRoom;
+        const wasHost = normalizeId(game.hostId) === normalizeId(myPlayerId);
+        await removeLobbyPlayer(code, myPlayerId);
+        try {
+          localStorage.removeItem(MY_GAME_ID_PREFIX + code);
+          if (wasHost) localStorage.removeItem(HOST_ID_PREFIX + code);
+        } catch (error) {
+          console.warn("Could not clear this room's saved identity:", error);
+        }
+        clearInterval(pollTimer);
+        clearInterval(chatTimer);
+        activeRoom = null;
+        myPlayerId = "";
+        resetRoomChat();
+        game = makeEmptyGame();
+        selectedMode = "online";
+        document.getElementById("roomPanel").classList.add("hidden");
+        document.getElementById("modePanel").classList.remove("hidden");
+        renderSetup();
+      } catch (error) {
+        console.error("Leaving room failed:", error);
+        showRoomNotice(error.message || "Could not leave the room.");
+      }
     }
     function renderLobby() {
       if (selectedMode !== "online" || !activeRoom) return;
@@ -1474,9 +1729,14 @@
             </div>
           </div>
         </div>
-        <h3>Players</h3>
-        <div class="status-row">${game.players.map(player => `<span class="badge">${player.id === game.hostId?'<span class="badge host-badge">HOST</span> ': ""}${escapeHtml(player.name)}${isHost() && player.id !== game.hostId ? ` <button type="button" class="danger kick-button" data-lobby-kick="${escapeHtml(player.id)}">Kick</button>` : ""}</span>`).join("")}</div>
-        ${game.hostId === myPlayerId && game.status === "lobby" ? `<button class="primary" id="hostStartBtn" type="button" ${game.players.length<1?"disabled":""}>Start Game</button>` : game.status === "lobby" ? `<div class="badge">Waiting for host to start</div>` : ""}
+        <h3>Players in Room <span class="room-count">Players (${game.players.length}/6)</span></h3>
+        <div class="lobby-player-list">${game.players.map(player => `<div class="lobby-player">
+          ${playerTagMarkup(player)}
+          <span class="lobby-player-name">${escapeHtml(player.name)}</span>
+          ${isHost() && normalizeId(player.id) !== normalizeId(game.hostId) ? `<button type="button" class="danger kick-button" data-lobby-kick="${escapeHtml(player.id)}">Kick</button>` : ""}
+        </div>`).join("") || '<div class="badge">Waiting for players…</div>'}</div>
+        <div class="online-notice hidden" id="roomNotice" role="status"></div>
+        ${game.status === "lobby" && isHost() ? `<button class="primary" id="hostStartBtn" type="button" ${game.players.length < 1 ? "disabled" : ""}>Start Game</button>` : game.status === "lobby" ? `<div class="badge">Waiting for host to start</div>` : ""}
         <button class="danger" id="leaveOnlineBtn" type="button" style="margin-left:8px;">Leave</button>`;
       const invite = document.getElementById("roomInvitePanel");
       invite.classList.toggle("hidden", !inviteOpen);
@@ -1500,7 +1760,10 @@
       );
       if (document.getElementById("hostStartBtn")) {
         document.getElementById("hostStartBtn").addEventListener("click", async () => {
-          if (!isHost() || game.status !== "lobby") return;
+          if (!isHost() || game.status !== "lobby") {
+            reportBlockedAction("Start game", "only the room host can start a lobby.");
+            return;
+          }
           closeTutorial();
           game.status = "playing";
           game.round = 1;
@@ -1521,34 +1784,41 @@
           });
           game.activeIndex = 0;
           addLog("Round 1 begins.");
-          await saveOnlineGame();
-          renderAll();
+          try {
+            const saved = await saveOnlineGame();
+            if (saved) renderAll();
+            else {
+              await fetchOnlineGame(activeRoom);
+              renderAll();
+            }
+          } catch (error) {
+            console.error("Starting game failed:", error);
+            showRoomNotice(error.message || "Could not start the game.");
+          }
         });
       }
 
       document.getElementById("leaveOnlineBtn").addEventListener("click", () => {
-        clearInterval(pollTimer);
-        clearInterval(chatTimer);
-        activeRoom = null;
-        myPlayerId = "";
-        resetRoomChat();
-        game = makeEmptyGame();
-        selectedMode = "online";
-        document.getElementById("roomPanel").classList.add("hidden");
-        document.getElementById("modePanel").classList.remove("hidden");
-        renderSetup();
+        leaveOnlineRoom();
       });
     }
 
-    function hostKickPlayer(playerId) {
-      if (selectedMode !== "online" || !isHost() || !playerId || playerId === game.hostId) return;
-      const removedIndex = game.players.findIndex(player => player.id === playerId);
-      if (removedIndex < 0) return;
+    async function hostKickPlayer(playerId) {
+      if (selectedMode !== "online" || !isHost() || !playerId || normalizeId(playerId) === normalizeId(game.hostId)) {
+        reportBlockedAction("Kick player", "only the room host can remove another player.");
+        return;
+      }
+      const removedIndex = game.players.findIndex(player => normalizeId(player.id) === normalizeId(playerId));
+      if (removedIndex < 0) {
+        reportBlockedAction("Kick player", "the selected player is no longer in the room.");
+        return;
+      }
       const activeId = game.players[game.activeIndex]?.id;
       const pendingDrawer = game.pendingAction?.drawerId;
+      const wasPlaying = game.status === "playing";
       game.players.splice(removedIndex, 1);
-      if (pendingDrawer === playerId) game.pendingAction = null;
-      const nextActive = game.players.findIndex(player => player.id === activeId);
+      if (normalizeId(pendingDrawer) === normalizeId(playerId)) game.pendingAction = null;
+      const nextActive = game.players.findIndex(player => normalizeId(player.id) === normalizeId(activeId));
       if (nextActive >= 0) {
         game.activeIndex = nextActive;
       } else {
@@ -1556,7 +1826,15 @@
         if (game.status === "playing") advanceTurn();
       }
       addLog("A player was removed by the host.");
-      saveOnlineGame();
+      try {
+        if (!(wasPlaying && game.status !== "playing")) {
+          const saved = await saveOnlineGame();
+          if (!saved) await fetchOnlineGame(activeRoom);
+        }
+      } catch (error) {
+        console.error("Kicking player failed:", error);
+        showRoomNotice(error.message || "Could not remove player.");
+      }
       if (game.status === "lobby") renderLobby();
       else renderAll();
     }
@@ -1670,7 +1948,6 @@
       renderSetup();
       const normalizedCode = normalizeRoomCode(roomParam);
       document.getElementById("onlineCode").value = normalizedCode;
-      joinOnlineRoom();
     } else if (new URLSearchParams(location.search).get("tutorial") === "1") {
       openTutorial();
     }
